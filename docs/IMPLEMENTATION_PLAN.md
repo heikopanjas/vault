@@ -18,6 +18,7 @@ Before writing Swift code, load the `swift-coding-conventions` and `swift-concur
 
 ## Rules that apply to every step
 
+- **Files:** one top-level type per file, named after the type (spec section 3); nested types stay in their parent's file.
 - **Layering:** VaultKit decides (Foundation only, all side effects behind ports), VaultSystem does (no branches beyond what the API's error reporting forces), the cores wire, the executables only connect XPC.
 - **Forbidden in measured targets:** `#if`, `fatalError`, `preconditionFailure`, `assertionFailure`, `try!`, `@unchecked Sendable`, `nonisolated(unsafe)`, `default:` in a switch over an own enum, and unreachable code.
 - **Forbidden in `Tests/`:** `.disabled`, `.enabled(if:)`, `withKnownIssue`, XCTest.
@@ -29,23 +30,23 @@ Before writing Swift code, load the `swift-coding-conventions` and `swift-concur
 
 ## Phase 1 — Scaffold
 
-### Step 1: Package, tooling, empty targets (spec 3, 9, 12.1)
+### Step 1: Package, tooling, empty targets (spec 3, 9, 12.1) — done 2026-11-29
 
-- [ ] Rewrite `Package.swift` to spec section 3:
-  - [ ] `// swift-tools-version: 6.4`, `platforms: [.macOS(.v14)]`
-  - [ ] products: library `VaultKit`, executables `vault` and `vault-agent`
-  - [ ] targets `VaultKit`, `VaultSystem`, `VaultAgentCore`, `VaultCLICore`, `vault`, `vault-agent` (`path: "Sources/vault-agent"`), `TestSupport` (`path: "Tests/TestSupport"`), and test targets `VaultKitTests`, `VaultSystemTests`, `VaultAgentCoreTests`, `VaultCLICoreTests`, `IntegrationTests`, with the dependency table of section 3
-  - [ ] `swift-argument-parser` `from: "1.5.0"`, linked into `VaultCLICore` only
-  - [ ] every own target: `.treatAllWarnings(as: .error)`, `.enableUpcomingFeature("NonisolatedNonsendingByDefault")`
-  - [ ] VaultSystem: `.linkedFramework("DiskArbitration")`, `.linkedFramework("IOKit")`
-- [ ] Remove the template `Sources/vault/vault.swift` and `Tests/vaultTests/`
-- [ ] Create `Sources/vault/main.swift`, `Sources/vault/XPCAgentTransport.swift`, `Sources/vault-agent/main.swift` and `Sources/vault-agent/XPCAgentListener.swift`, each with an empty body
-- [ ] Add one placeholder source file per library and test target so SwiftPM builds. It holds no functions, so the gate does not expect coverage data yet
-- [ ] Keep `build.sh` unchanged (it already matches the spec exactly); `chmod +x build.sh`; check that `shellcheck -s bash build.sh` reports nothing
-- [ ] Create `Resources/com.panjas.vault-agent.plist.in` exactly as given in spec section 9
-- [ ] Update `.gitignore` if new build outputs appear
-- [ ] Check that `./build.sh test` runs with zero tests and empty libraries, and that the gate passes. If `swift test` or `llvm-cov report` fails on empty targets, add a trivial measured function with a test instead of changing `build.sh`
-- [ ] Exit check
+- [x] Rewrite `Package.swift` to spec section 3:
+  - [x] `// swift-tools-version: 6.4`, `platforms: [.macOS(.v14)]`
+  - [x] products: library `VaultKit`, executables `vault` and `vault-agent`
+  - [x] targets `VaultKit`, `VaultSystem`, `VaultAgentCore`, `VaultCLICore`, `vault`, `vault-agent` (`path: "Sources/vault-agent"`), `TestSupport` (`path: "Tests/TestSupport"`), and test targets `VaultKitTests`, `VaultSystemTests`, `VaultAgentCoreTests`, `VaultCLICoreTests`, `IntegrationTests`, with the dependency table of section 3
+  - [x] `swift-argument-parser` `from: "1.5.0"`, linked into `VaultCLICore` only
+  - [x] every own target: `.treatAllWarnings(as: .error)`, `.enableUpcomingFeature("NonisolatedNonsendingByDefault")`
+  - [x] VaultSystem: `.linkedFramework("DiskArbitration")`, `.linkedFramework("IOKit")`
+- [x] Remove the template `Sources/vault/vault.swift` and `Tests/vaultTests/`
+- [x] Create `Sources/vault/main.swift`, `Sources/vault/XPCAgentTransport.swift`, `Sources/vault-agent/main.swift` and `Sources/vault-agent/XPCAgentListener.swift`, each with an empty body
+- [x] Add one placeholder source file per library and test target so SwiftPM builds. It holds no functions, so the gate does not expect coverage data yet
+- [x] Keep `build.sh` unchanged (it already matches the spec exactly); `chmod +x build.sh`; check that `shellcheck -s bash build.sh` reports nothing
+- [x] Create `Resources/com.panjas.vault-agent.plist.in` exactly as given in spec section 9
+- [x] Update `.gitignore` if new build outputs appear (none did)
+- [x] Check that `./build.sh test` runs with zero tests and empty libraries, and that the gate passes (verified in a prototype: empty test targets pass and a target without functions is skipped by the gate)
+- [x] Exit check
 
 ---
 
@@ -53,26 +54,26 @@ Before writing Swift code, load the `swift-coding-conventions` and `swift-concur
 
 ### Step 2: TestSupport skeleton and configuration (spec 4, 5.2, 11.5 cases 1–2)
 
-- [ ] `Tests/TestSupport/`: empty module plus `InMemoryFileSystem` (Configuration needs `FileSystem`; declare the `FileSystem` port and `FileSystemError` in `Ports.swift` now)
-- [ ] `Sources/VaultKit/Configuration.swift`:
+- [ ] `Tests/TestSupport/InMemoryFileSystem.swift` (the configuration loader needs `FileSystem`; write `Ports/FileSystem.swift` and `Ports/FileSystemError.swift` now)
+- [ ] `Sources/VaultKit/VaultConfiguration.swift` and `Sources/VaultKit/ConfigurationError.swift`:
   - [ ] `VaultConfiguration` with `defaults(home:)`, `fileURL(environment:home:)` (honors `VAULT_CONFIG`), `load(environment:fileSystem:allowTestKeys:)`, `parse(_:home:allowTestKeys:)`
   - [ ] parsing: `key = value`, trimming, `#` comments, blank lines, `~/` expansion
   - [ ] keys `image`, `mount`, `timeout` (1–1440 min), `test_timeout_seconds` and `test_retry_seconds` (1–3600 s, only with `allowTestKeys`)
   - [ ] errors: unknown key, duplicate key, missing `=`, empty value, relative path, `image` without `.sparsebundle`, non-integer or out-of-range number, unreadable file, non-UTF-8 file
   - [ ] `ConfigurationError` with `line: Int?`, `message`, and `description` rendered as `vault.conf line <n>: …` or `vault.conf: …`
-- [ ] `Tests/VaultKitTests/ConfigurationTests.swift`: every case in 11.5.1 and 11.5.2, including `timeout` values `0`, `-5`, `abc`, `1.5`, `1441`
+- [ ] `Tests/VaultKitTests/VaultConfigurationTests.swift` and `ConfigurationErrorTests.swift`: every case in 11.5.1 and 11.5.2, including `timeout` values `0`, `-5`, `abc`, `1.5`, `1441`
 - [ ] Exit check
 
 ### Step 3: Passphrase and errors (spec 5.2, 11.5 case 11)
 
 - [ ] `Sources/VaultKit/Passphrase.swift`: `~Copyable` struct, a buffer from `UnsafeMutableRawBufferPointer.allocate`, both `init(consumingZeroing:)` initializers zeroing their source, `count`, `withBytes`, constant-time `matches`, and a `deinit` that runs `memset_s` and frees. Not `Sendable`, `Codable` or `CustomStringConvertible`
-- [ ] `Sources/VaultKit/VaultError.swift`: `VaultError`, `HoldingProcess`
+- [ ] `Sources/VaultKit/VaultError.swift` and `Sources/VaultKit/HoldingProcess.swift`
 - [ ] Tests: both initializers zero their source; `count`; `withBytes`; `matches` for equal bytes, different bytes and different lengths
 - [ ] Exit check
 
 ### Step 4: Ports and fakes (spec 5.1, 11.3)
 
-- [ ] `Sources/VaultKit/Ports.swift`: every protocol and type of 5.1 (`ProcessRunning`, `ProcessResult`, `ProcessLaunchError`, `DiskArbitrating`, `DiskOperationResult`, `DiskEvent`, `ProcessInspecting`, `PowerAcknowledging`, `PowerEvent`, `PowerEventSource`, `EventSource`, `WallClock`, `FileSystem`, `PassphraseReading`, `PassphraseInputError`, `VaultLogging`, `AgentTransport`, `TransportError`)
+- [ ] `Sources/VaultKit/Ports/`: one file per protocol and type of 5.1 (`ProcessRunning` with its two `run` methods, without and with `passphrase: borrowing Passphrase`, `ProcessResult`, `ProcessLaunchError`, `DiskArbitrating`, `DiskOperationResult`, `DiskEvent`, `ProcessInspecting`, `PowerAcknowledging`, `PowerEvent`, `PowerEventSource`, `EventSource`, `WallClock`, `FileSystem`, `PassphraseReading`, `PassphraseInputError`, `VaultLogging`, `AgentTransport`, `TransportError`)
 - [ ] `Tests/TestSupport/` fakes: `FakeProcessRunner` (scripted results, recorded calls, records the passphrase bytes it receives), `FakeDiskArbitration` (scripted results, injectable events, optional hang), `FakeProcessInspector`, `FakePowerEvents` with a recording acknowledgement, `FakeEventSource`, `ManualClock` (advance and wake sleepers, honor cancellation), `FakePassphraseReader`, `RecordingLog`
 - [ ] Exit check. TestSupport is not measured, but every fake must be usable from the next steps
 
@@ -84,13 +85,13 @@ Before writing Swift code, load the `swift-coding-conventions` and `swift-concur
 
 - [ ] Capture `hdiutil attach -plist` and `hdiutil info -plist` fixtures once from a throwaway image under `/tmp`, remove user names, and store them under `Tests/VaultKitTests/Fixtures/` (add them as test resources). Also make an attached-but-unmounted fixture and malformed ones
 - [ ] `Sources/VaultKit/AttachedImage.swift`: `AttachedImage`, `decodeInfo`, `decodeAttach` (whole disk = first system entity, volume disk = the entity with a mount point, `/dev/` stripped). Undecodable input becomes `hdiutilFailed(status: 0, message: "unreadable plist")`
-- [ ] `Sources/VaultKit/HdiutilDiskImages.swift`: `DiskImages` protocol and `HdiutilDiskImages` with the exact argument lists for create, attach (with and without `-mountpoint`) and info; 60 s timeout; result mapping (exit 0, `authentication error` gives `wrongPassphrase`, other failures give `hdiutilFailed` with the first non-empty stderr line); `launchFailed` becomes `io`, `timedOut` becomes `timedOut`
+- [ ] `Sources/VaultKit/DiskImages.swift` (protocol) and `Sources/VaultKit/HdiutilDiskImages.swift` with the exact argument lists for create, attach (with and without `-mountpoint`) and info; 60 s timeout; result mapping (exit 0, `authentication error` gives `wrongPassphrase`, other failures give `hdiutilFailed` with the first non-empty stderr line); `launchFailed` becomes `io`, `timedOut` becomes `timedOut`
 - [ ] Tests: 11.5.3 and 11.5.4, including that the passphrase reaches the runner
 - [ ] Exit check
 
 ### Step 6: Detacher and Vault facade (spec 5.2, 11.5 cases 5–6)
 
-- [ ] `Sources/VaultKit/Detacher.swift`: `DiskArbitrationStatus.busy`; unmount (when there is a `volumeDisk`) then eject, racing `clock.sleep(until:)` in a task group; busy gives `busy(holders)`, leaving out the own PID, naming PIDs with `?` as a fallback and sorting by PID; another dissent gives `diskArbitration`; the timeout gives `timedOut`
+- [ ] `Sources/VaultKit/DiskArbitrationStatus.swift` (`busy`) and `Sources/VaultKit/Detacher.swift`: unmount (when there is a `volumeDisk`) then eject, racing `clock.sleep(until:)` in a task group; busy gives `busy(holders)`, leaving out the own PID, naming PIDs with `?` as a fallback and sorting by PID; another dissent gives `diskArbitration`; the timeout gives `timedOut`
 - [ ] `Sources/VaultKit/Vault.swift`: `imageExists`, `attachedImage` (match by resolved path), `create` (an existing image gives `imageExists`), `attach` (a missing image gives `notFound`; creates `mountPoint` first), `restrictMountPoint` (mode 700), `detach`; `FileSystemError` becomes `io`
 - [ ] Extend `InMemoryFileSystem` with symlink resolution and injectable failures
 - [ ] Tests: 11.5.5 and 11.5.6, including the hanging arbitrator with `ManualClock`
@@ -99,14 +100,14 @@ Before writing Swift code, load the `swift-coding-conventions` and `swift-concur
 ### Step 7: Policy, status texts, notifier (spec 5.2, 7.6, 8.3, 11.5 cases 7–9)
 
 - [ ] `Sources/VaultKit/AutoClosePolicy.swift`: `start`, `nextAction` (waits capped at 30 s), `busy` (`true` once per session), `end`
-- [ ] `Sources/VaultKit/StatusFormatter.swift`: the four line shapes from 8.3, minutes rounded up with a minimum of 1, an em dash with spaces. Needs `VaultStatus`/`VaultSession`; declare them in `AgentProtocol.swift` now
+- [ ] `Sources/VaultKit/StatusFormatter.swift`: the four line shapes from 8.3, minutes rounded up with a minimum of 1, an em dash with spaces. Needs `VaultStatus` and `VaultSession`; write `Wire/VaultStatus.swift` and `Wire/VaultSession.swift` now
 - [ ] `Sources/VaultKit/Notifier.swift`: `busyMessage` (with and without holders), `arguments` (the message is passed as an argv item, never in the script text), and `post` (title `vault`, 5 s timeout, logs launch failure, timeout and non-zero exit, never throws)
 - [ ] Tests: 11.5.7, 11.5.8 (59 s gives `1 min`, 61 s gives `2 min`, 0 s gives `1 min`), 11.5.9 (a message with `"` and `\`)
 - [ ] Exit check
 
 ### Step 8: Wire protocol (spec 6, 11.5 case 10)
 
-- [ ] `Sources/VaultKit/AgentProtocol.swift`: `VaultKitInfo.version = "1.0.0"`, `AgentProtocol` (version 1, `serviceName(environment:)`), `AgentPacket`, `AgentVersionProbe`, `AgentEnvelope`, `AgentRequest`, `VaultSession`, `VaultStatus`, `AgentReply`, `AgentFailure`, `JSONCoding`, `FoundationJSONCoding` (sorted keys, dates as seconds since 1970), `AgentWire` (probe the version first, then the envelope; `malformed request` on any decode failure)
+- [ ] `Sources/VaultKit/Wire/`, one file per type: `VaultKitInfo.version = "0.1.0"` (the single project version; bump it from here on with every code change), `AgentProtocol` (version 1, `serviceName(environment:)`), `AgentPacket`, `AgentVersionProbe`, `AgentEnvelope`, `AgentRequest`, `VaultSession`, `VaultStatus`, `AgentReply`, `AgentFailure`, `JSONCoding`, `FoundationJSONCoding` (sorted keys, dates as seconds since 1970), `AgentWire` (probe the version first, then the envelope; `malformed request` on any decode failure)
 - [ ] `VaultError` to `AgentFailure` mapping (`io` becomes `internalError`); decide where it lives (VaultKit, so it is measured here)
 - [ ] `Tests/TestSupport/FailingJSONCoding`
 - [ ] Tests: every request and reply round-trips; version 2 gives `versionMismatch(agent: 1)`; garbage JSON; each encode and decode failure path; `serviceName` when the variable is missing, empty or set
@@ -131,7 +132,7 @@ Each adapter gets its system test exactly as in the 5.3 table, followed by a gat
 - [ ] `SystemPowerEvents`: IOKit registration, `handle(messageType:argument:)` reachable from tests, idempotent `allow()`, injected `fallbackDelay` and an injected registration function that can fail
 - [ ] `StreamPassphraseReader`: `read(2)` on a file descriptor; tests over a `pipe` with a line, `\r\n`, EOF without a newline, empty input, too long (more than 1023 bytes); zeroes its buffer
 - [ ] `TerminalPassphraseReader`: `open(O_RDWR | O_NOCTTY)`, termios echo off and restored on every path; tests over an `openpty` pair covering the prompt, echo restored, empty input, 1024 bytes, a missing path
-- [ ] `Terminal.isInteractive(fileDescriptor:)`: pty slave gives `true`, pipe gives `false`
+- [ ] `Terminal.swift`, `Terminal.isInteractive(fileDescriptor:)`: pty slave gives `true`, pipe gives `false`
 - [ ] `SystemLog`: `os.Logger(subsystem: "com.panjas.vault", category:)`, both levels called, paths and names `privacy: .public`
 - [ ] Exit check
 
@@ -168,8 +169,8 @@ Each adapter gets its system test exactly as in the 5.3 table, followed by a gat
 ### Step 12: VaultCLICore (spec 5.5, 8, 11.8)
 
 - [ ] `CLIContext.swift`: the context struct and `live(transport:allowTestKeys:)`, which uses the VaultSystem readers, `Terminal.isInteractive`, real stdout and stderr, and `umask`
-- [ ] `AgentClient.swift`: races the exchange against `clock.sleep` (60 s), zeroes its secret copy, and treats an empty `json` reply as `malformed reply`
-- [ ] `VaultCLI.swift`: `VaultCommand` (abstract, version, four subcommands), `parseAsRoot`, help to stdout with exit 0, errors to stderr with ArgumentParser's exit codes (usage gives 64), no arguments prints help, and the internal `VaultSubcommand` protocol. Map `AgentFailure` and transport errors to the messages and exit codes of 8.4
+- [ ] `AgentClient.swift`: two `send` methods, without and with `passphrase: borrowing Passphrase`; races the exchange against `clock.sleep` (60 s), zeroes its secret copy, and treats an empty `json` reply as `malformed reply`
+- [ ] `VaultCLI.swift`, `VaultCommand.swift` (abstract, version, four subcommands), `VaultSubcommand.swift`: `parseAsRoot`, help to stdout with exit 0, errors to stderr with ArgumentParser's exit codes (usage gives 64), no arguments prints help. Map `AgentFailure` and transport errors to the messages and exit codes of 8.4
 - [ ] `InitCommand.swift`: the 7 steps of 8.2, local through VaultKit, including the `sudo -n` choice and the Spotlight warning
 - [ ] `OpenCommand.swift`: status, then extend or prompt and open; retries with a prompt on `notOpen`; prints only the mount point to stdout
 - [ ] `CloseCommand.swift`, `StatusCommand.swift`
@@ -184,7 +185,8 @@ Each adapter gets its system test exactly as in the 5.3 table, followed by a gat
 ### Step 13: Exempt executables (spec 5.6)
 
 - [ ] Write the four files exactly as given in 5.6
-- [ ] If the installed SDK's Swift XPC API forces a change, make the smallest change possible, add no logic, and note it in `UPDATES.md`
+- [ ] `XPCAgentListener.swift` uses `@preconcurrency import XPC`, as the spec now lists it (verified to compile against the macOS 26.2 SDK)
+- [ ] If the installed SDK forces any further change, make the smallest change possible, add no logic, and note it in `UPDATES.md`
 - [ ] Each file is at most 60 lines; `build.sh` checks this
 - [ ] Exit check
 
@@ -232,9 +234,8 @@ Written once the MVP is done (phases 1 to 7 complete: agent and CLI working, int
 
 | Risk | Where | Mitigation |
 | --- | --- | --- |
-| `swift test` or `llvm-cov report` fails on empty targets | Step 1 | Add one trivial measured function with a test; never change the gate |
-| `Optional<~Copyable>` with `borrowing` in protocol requirements hits compiler limits | Steps 3–5 | Try it early in step 4 with a fake; report any change to the API to the user before deviating from the spec |
 | Racing task groups (Detacher, AgentClient) leave regions uncovered | Steps 6, 12 | Drive both outcomes with `ManualClock` and a hanging fake |
 | DiskArbitration and IOKit callbacks are hard to cover | Step 9 | Keep callbacks as one-line forwards into testable internal methods, as 5.3 describes |
-| The Swift XPC API differs from the 5.6 listing in the installed SDK | Step 13 | Make only API-forced changes, add no logic, log them in `UPDATES.md` |
+| The Swift XPC API differs from the 5.6 listing in a later SDK | Step 13 | Make only API-forced changes, add no logic, log them in `UPDATES.md` |
+| Other `~Copyable` limits around `Passphrase` (closures, task groups, actor calls) | Steps 3–12 | Keep every passphrase path synchronous or `borrowing`; never wrap it in an optional or a `Sendable` box |
 | Integration tests need a GUI session and are slow | Step 14 | Run them from a logged-in Terminal; keep timeouts as given in 11.9 |

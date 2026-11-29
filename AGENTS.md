@@ -1,6 +1,6 @@
 # Project Instructions for AI Coding Agents
 
-**Last updated:** 2026-11-29 15:47 CET
+**Last updated:** 2026-11-29 16:04 CET
 
 <!-- {preamble} -->
 
@@ -33,7 +33,7 @@ Components:
 - **Frameworks:** Foundation, DiskArbitration, IOKit, os, Darwin (VaultSystem only), XPC (executables only)
 - **Dependencies:** `swift-argument-parser` from `1.5.0` up to the next major, linked into `VaultCLICore` only; no other packages
 - **Build:** SwiftPM driven through `./build.sh`; no Xcode project, no Makefile
-- **Formatting:** `swift format` with `.swift-format` (line length 167, 4-space indentation)
+- **Formatting:** `swift format` with `.swift-format` (line length 187, 4-space indentation)
 - **Version Control:** Git
 - **Package Manager:** Swift Package Manager
 - **License:** MIT (see `LICENSE`). Copyright notices never carry a year: `Copyright (c) Heiko Panjas`
@@ -104,9 +104,12 @@ When initializing a session or analyzing the workspace, refer to instruction fil
 
 - Track progress in `docs/IMPLEMENTATION_PLAN.md`: tick each task as it is done and each step only when its exit check passes; stop after every step for user review
 - Follow the implementation order in spec section 12. A step is done only when `./build.sh build`, `./build.sh lint` and `./build.sh test` (including the coverage gate) all pass; no step starts before the previous one is done
-- The file names in spec section 3 are binding. New files may be added to the four libraries and to `Tests/`; the exempt directories `Sources/vault` and `Sources/vault-agent` hold exactly their two listed files, at most 60 lines each
+- One top-level type per Swift file, named after the type, as the `swift-coding-conventions` skill requires; nested types stay with their parent. The spec's layout in section 3 follows this rule, so its file names are binding. New files may be added to the four libraries and to `Tests/`; the exempt directories `Sources/vault` and `Sources/vault-agent` hold exactly their two listed files, at most 60 lines each
 - VaultKit decides, VaultSystem does, the cores wire, the executables only connect XPC. A new kind of side effect gets a new port, never a direct system call from VaultKit or a core
 - Build-kind decisions are parameters (such as `allowTestKeys`), never `#if`
+- `Passphrase` is `~Copyable`: never use `Passphrase?`. An operation with an optional passphrase is two methods, one without and one with `passphrase: borrowing Passphrase` (spec 5.2)
+- The exempt XPC files use `@preconcurrency import XPC`, because `XPCReceivedMessage` is not `Sendable` in the SDK (spec 5.6)
+- `./build.sh test` reads every `*.xctest` bundle under the debug bin path; SwiftPM builds one bundle per test target
 - Every own target sets `.treatAllWarnings(as: .error)` and `.enableUpcomingFeature("NonisolatedNonsendingByDefault")`
 - Measured targets contain no `@unchecked Sendable`, `nonisolated(unsafe)`, `fatalError`, `preconditionFailure`, `assertionFailure`, `try!`, `#if`, or `default:` in a switch over an own enum
 - Identifiers: launchd label and Mach service `com.panjas.vault-agent`, log subsystem `com.panjas.vault`
@@ -169,3 +172,5 @@ Project decisions and notable changes are logged in `UPDATES.md`, below its chan
 ## Semantic Versioning
 
 Automatically bump the project version after every code change and include it in the same commit. Load the `semantic-versioning` skill for the full PATCH/MINOR/MAJOR decision rules.
+
+The project version lives in one place: `VaultKitInfo.version` in `Sources/VaultKit/Wire/VaultKitInfo.swift`. It starts at `0.1.0` and becomes `1.0.0` when the acceptance criteria of spec section 13 pass. Until that file exists (plan step 8), the version is tracked in the `UPDATES.md` headings only.

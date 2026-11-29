@@ -106,13 +106,18 @@ coverage_gate() {
     check_exempt_dir Sources/vault main.swift XPCAgentTransport.swift
     check_exempt_dir Sources/vault-agent main.swift XPCAgentListener.swift
 
-    local bin profdata testbin report target misses
+    local bin profdata bundle report target misses
+    local objects=()
     bin="$(swift build --show-bin-path)"
     profdata="$bin/codecov/default.profdata"
-    testbin="$bin/vaultPackageTests.xctest/Contents/MacOS/vaultPackageTests"
-    [[ -f "$profdata" && -f "$testbin" ]] || die "no coverage data; run ./build.sh test"
+    # SwiftPM builds one test bundle per test target; llvm-cov reads them all.
+    for bundle in "$bin"/*.xctest; do
+        [[ -d "$bundle" ]] || continue
+        objects+=(-object "$bundle/Contents/MacOS/$(basename "$bundle" .xctest)")
+    done
+    [[ -f "$profdata" && ${#objects[@]} -gt 0 ]] || die "no coverage data; run ./build.sh test"
 
-    report="$(xcrun llvm-cov report "$testbin" -instr-profile="$profdata" \
+    report="$(xcrun llvm-cov report "${objects[@]}" -instr-profile="$profdata" \
         -ignore-filename-regex="$COVERAGE_IGNORE" \
         -show-region-summary=true -show-branch-summary=false -use-color=false)"
     echo "$report"

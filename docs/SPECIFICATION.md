@@ -44,7 +44,7 @@ The passphrase lives in the user's password manager and is typed at each open. N
 | External tools called at runtime | `/usr/bin/hdiutil`, `/usr/bin/sudo` with `/usr/bin/mdutil` (only in `init`), `/usr/bin/osascript` (notifications). Always by absolute path, always through the `ProcessRunning` port |
 | Tests | Swift Testing only (`import Testing`); no XCTest |
 | Coverage | `swift test --enable-code-coverage`, evaluated with `xcrun llvm-cov report` by `build.sh` (section 9) |
-| Formatting | `swift format` from the toolchain, configuration in `.swift-format` with `lineLength` 167 and 4-space indentation |
+| Formatting | `swift format` from the toolchain, configuration in `.swift-format` with `lineLength` 187 and 4-space indentation |
 | Identifiers | launchd label and Mach service `com.panjas.vault-agent`; log subsystem `com.panjas.vault` |
 
 ## 3. Repository and package layout
@@ -54,24 +54,61 @@ vault/
 ├── Package.swift
 ├── .swift-format
 ├── build.sh
-├── README.md
+├── LICENSE
+├── README.md                                written after the MVP (section 9)
 ├── Resources/
 │   └── com.panjas.vault-agent.plist.in
 ├── Sources/
-│   ├── VaultKit/                        measured · decisions only, Foundation only
-│   │   ├── Configuration.swift          VaultConfiguration, ConfigurationError, parser
+│   ├── VaultKit/                            measured · decisions only, Foundation only
+│   │   ├── VaultConfiguration.swift         settings, defaults, file location, parser
+│   │   ├── ConfigurationError.swift
 │   │   ├── Passphrase.swift
-│   │   ├── VaultError.swift             VaultError, HoldingProcess
-│   │   ├── Ports.swift                  one protocol per kind of side effect
-│   │   ├── AttachedImage.swift          hdiutil plist models and image matching
-│   │   ├── HdiutilDiskImages.swift      create / attach / info over ProcessRunning
-│   │   ├── Detacher.swift               unmount + eject, timeout, busy mapping
-│   │   ├── Vault.swift                  facade
+│   │   ├── VaultError.swift
+│   │   ├── HoldingProcess.swift
+│   │   ├── AttachedImage.swift              hdiutil plist models and image matching
+│   │   ├── DiskImages.swift                 protocol
+│   │   ├── HdiutilDiskImages.swift          create / attach / info over ProcessRunning
+│   │   ├── DiskArbitrationStatus.swift
+│   │   ├── Detacher.swift                   unmount + eject, timeout, busy mapping
+│   │   ├── Vault.swift                      facade
 │   │   ├── AutoClosePolicy.swift
 │   │   ├── StatusFormatter.swift
-│   │   ├── Notifier.swift               message text, osascript arguments, posting
-│   │   └── AgentProtocol.swift          VaultKitInfo, wire packet, messages, AgentWire
-│   ├── VaultSystem/                     measured · thin real adapters
+│   │   ├── Notifier.swift                   message text, osascript arguments, posting
+│   │   ├── Ports/                           one protocol per kind of side effect (5.1)
+│   │   │   ├── ProcessRunning.swift
+│   │   │   ├── ProcessResult.swift
+│   │   │   ├── ProcessLaunchError.swift
+│   │   │   ├── DiskArbitrating.swift
+│   │   │   ├── DiskOperationResult.swift
+│   │   │   ├── DiskEvent.swift
+│   │   │   ├── ProcessInspecting.swift
+│   │   │   ├── PowerAcknowledging.swift
+│   │   │   ├── PowerEvent.swift
+│   │   │   ├── PowerEventSource.swift
+│   │   │   ├── EventSource.swift
+│   │   │   ├── WallClock.swift
+│   │   │   ├── FileSystem.swift
+│   │   │   ├── FileSystemError.swift
+│   │   │   ├── PassphraseReading.swift
+│   │   │   ├── PassphraseInputError.swift
+│   │   │   ├── VaultLogging.swift
+│   │   │   ├── AgentTransport.swift
+│   │   │   └── TransportError.swift
+│   │   └── Wire/                            the wire protocol (section 6)
+│   │       ├── VaultKitInfo.swift
+│   │       ├── AgentProtocol.swift
+│   │       ├── AgentPacket.swift
+│   │       ├── AgentVersionProbe.swift
+│   │       ├── AgentEnvelope.swift
+│   │       ├── AgentRequest.swift
+│   │       ├── VaultSession.swift
+│   │       ├── VaultStatus.swift
+│   │       ├── AgentReply.swift
+│   │       ├── AgentFailure.swift
+│   │       ├── JSONCoding.swift
+│   │       ├── FoundationJSONCoding.swift
+│   │       └── AgentWire.swift
+│   ├── VaultSystem/                         measured · thin real adapters
 │   │   ├── SystemProcessRunner.swift
 │   │   ├── SystemDiskArbitration.swift
 │   │   ├── SystemProcessInspector.swift
@@ -82,32 +119,36 @@ vault/
 │   │   ├── SystemFileSystem.swift
 │   │   ├── TerminalPassphraseReader.swift
 │   │   ├── StreamPassphraseReader.swift
+│   │   ├── Terminal.swift
 │   │   └── SystemLog.swift
-│   ├── VaultAgentCore/                  measured
-│   │   ├── VaultService.swift           the actor that owns all state
-│   │   ├── AgentRequestHandler.swift    wire packet in, wire packet out
-│   │   └── AgentRuntime.swift           startup and event wiring
-│   ├── VaultCLICore/                    measured
-│   │   ├── VaultCLI.swift               parse, dispatch, exit code
-│   │   ├── CLIContext.swift             injected ports and output
-│   │   ├── AgentClient.swift            request/reply with timeout over AgentTransport
+│   ├── VaultAgentCore/                      measured
+│   │   ├── VaultService.swift               the actor that owns all state
+│   │   ├── ServiceEvent.swift
+│   │   ├── AgentRequestHandler.swift        wire packet in, wire packet out
+│   │   └── AgentRuntime.swift               startup and event wiring
+│   ├── VaultCLICore/                        measured
+│   │   ├── VaultCLI.swift                   parse, dispatch, exit code
+│   │   ├── VaultCommand.swift               the root ParsableCommand
+│   │   ├── VaultSubcommand.swift            internal protocol of the four commands
+│   │   ├── CLIContext.swift                 injected ports and output
+│   │   ├── AgentClient.swift                request/reply with timeout over AgentTransport
 │   │   ├── InitCommand.swift
 │   │   ├── OpenCommand.swift
 │   │   ├── CloseCommand.swift
 │   │   └── StatusCommand.swift
-│   ├── vault-agent/                     exempt · XPC wiring only
+│   ├── vault-agent/                         exempt · XPC wiring only
 │   │   ├── main.swift
 │   │   └── XPCAgentListener.swift
-│   └── vault/                           exempt · XPC wiring only
+│   └── vault/                               exempt · XPC wiring only
 │       ├── main.swift
 │       └── XPCAgentTransport.swift
 └── Tests/
-    ├── TestSupport/                     fakes for every port, LoopbackTransport, ThrowawayImage
-    ├── VaultKitTests/                   unit
-    ├── VaultSystemTests/                system, in-process, real macOS
-    ├── VaultAgentCoreTests/             unit and in-process end-to-end
-    ├── VaultCLICoreTests/               unit and in-process end-to-end
-    └── IntegrationTests/                built binaries under a throwaway launchd agent
+    ├── TestSupport/                         one file per fake (11.3), LoopbackTransport, ThrowawayImage
+    ├── VaultKitTests/                       unit
+    ├── VaultSystemTests/                    system, in-process, real macOS
+    ├── VaultAgentCoreTests/                 unit and in-process end-to-end
+    ├── VaultCLICoreTests/                   unit and in-process end-to-end
+    └── IntegrationTests/                    built binaries under a throwaway launchd agent
 ```
 
 `Package.swift` requirements:
@@ -124,14 +165,14 @@ vault/
 | `VaultCLICore` | VaultKit, VaultSystem, `ArgumentParser` |
 | `vault-agent` | VaultAgentCore |
 | `vault` | VaultCLICore |
-| `TestSupport` | VaultKit, VaultAgentCore |
+| `TestSupport` | VaultKit, VaultSystem, VaultAgentCore |
 | `VaultKitTests` | VaultKit, TestSupport |
 | `VaultSystemTests` | VaultSystem, TestSupport |
 | `VaultAgentCoreTests` | VaultAgentCore, TestSupport |
 | `VaultCLICoreTests` | VaultCLICore, VaultAgentCore, TestSupport |
 | `IntegrationTests` | TestSupport |
 
-The file names above are binding. The implementer may add files to the measured libraries and to `Tests/`. The exempt directories MUST contain exactly the two files listed each; `build.sh` enforces this.
+The file names above are binding. Every Swift file holds exactly one top-level type, and the file is named after it; nested types (such as `AutoClosePolicy.Trigger` or `AgentRuntime.Sources`) stay in their parent's file. The implementer may add files to the measured libraries and to `Tests/` under the same rule. Test files hold one suite each, named `<Subject>Tests.swift`. The exempt directories MUST contain exactly the two files listed each; `build.sh` enforces this.
 
 ## 4. Configuration
 
@@ -184,9 +225,12 @@ public struct ProcessResult: Sendable, Equatable {
 }
 public enum ProcessLaunchError: Error, Sendable, Equatable { case launchFailed(String), timedOut }
 public protocol ProcessRunning: Sendable {
-    /// Writes the passphrase followed by one NUL byte to stdin when given, closes stdin,
-    /// waits for exit. Terminates the process and throws timedOut after `timeout`.
-    func run(_ executable: URL, arguments: [String], passphrase: borrowing Passphrase?,
+    /// Closes stdin at once, waits for exit. Terminates the process and throws timedOut after `timeout`.
+    func run(_ executable: URL, arguments: [String],
+             timeout: Duration) async throws(ProcessLaunchError) -> ProcessResult
+    /// Writes the passphrase followed by one NUL byte to stdin, closes stdin, waits for exit.
+    /// Terminates the process and throws timedOut after `timeout`.
+    func run(_ executable: URL, arguments: [String], passphrase: borrowing Passphrase,
              timeout: Duration) async throws(ProcessLaunchError) -> ProcessResult
 }
 
@@ -297,6 +341,8 @@ public struct Passphrase: ~Copyable {
 ```
 
 The buffer is allocated with `UnsafeMutableRawBufferPointer.allocate`. `Passphrase` is deliberately not `Sendable`, not `Codable`, not `CustomStringConvertible`, and has no API that returns its contents as `String` or `Data`.
+
+No API takes a `Passphrase?`. Converting a `Passphrase` to an optional consumes it, so a borrowed value can never be passed to a `borrowing Passphrase?` parameter, and an owned one would be moved away. An operation that may or may not carry a passphrase is two methods instead, one without and one with `passphrase: borrowing Passphrase` (see `ProcessRunning` and `AgentClient`).
 
 **Errors and images.**
 
@@ -510,7 +556,8 @@ public enum VaultCLI {
 
 public struct AgentClient: Sendable {
     public init(transport: any AgentTransport, clock: any WallClock, timeout: Duration = .seconds(60))
-    public func send(_ request: AgentRequest, passphrase: borrowing Passphrase?) async throws(TransportError) -> AgentReply
+    public func send(_ request: AgentRequest) async throws(TransportError) -> AgentReply
+    public func send(_ request: AgentRequest, passphrase: borrowing Passphrase) async throws(TransportError) -> AgentReply
 }
 ```
 
@@ -551,7 +598,7 @@ withExtendedLifetime(listener) {
 ```swift
 import VaultAgentCore
 import VaultKit
-import XPC
+@preconcurrency import XPC
 
 enum XPCAgentListener {
     static func start(serviceName: String, handler: AgentRequestHandler) throws -> XPCListener {
@@ -565,6 +612,8 @@ enum XPCAgentListener {
     }
 }
 ```
+
+`XPCReceivedMessage` is not `Sendable` in the macOS SDK, so under strict concurrency the `Task` that replies to it is rejected. `@preconcurrency import XPC` is the SDK-forced change that lets the file compile; it adds no logic. `nonisolated(unsafe)` does not help here, and `@unchecked Sendable` wrappers are forbidden.
 
 `Sources/vault/main.swift`:
 
@@ -621,7 +670,7 @@ The timeout, error messages and exit codes for an unreachable agent all live in 
 XPC carries exactly one type, `AgentPacket`, in both directions. All encoding, decoding and versioning happens in VaultKit's `AgentWire`, so it is measured; the XPC adapters only move packets. The passphrase never goes into JSON: it travels as raw bytes in `secret`, so no base64 `String` of it ever exists.
 
 ```swift
-public enum VaultKitInfo { public static let version = "1.0.0" }
+public enum VaultKitInfo { public static let version = "0.1.0" }   // the project version
 
 public enum AgentProtocol {
     public static let version = 1
@@ -686,6 +735,8 @@ public struct AgentWire: Sendable {
     public func reply(from packet: AgentPacket) throws(TransportError) -> AgentReply
 }
 ```
+
+`VaultKitInfo.version` is the single source of the project version. It follows semantic versioning, starts at `0.1.0`, is bumped with every code change, and becomes `1.0.0` when the acceptance criteria of section 13 pass.
 
 `JSONCoding` is injected so tests can make encoding and decoding fail; without that, those error paths could never be reached and the gate could not pass.
 
@@ -973,13 +1024,18 @@ coverage_gate() {
     check_exempt_dir Sources/vault main.swift XPCAgentTransport.swift
     check_exempt_dir Sources/vault-agent main.swift XPCAgentListener.swift
 
-    local bin profdata testbin report target misses
+    local bin profdata bundle report target misses
+    local objects=()
     bin="$(swift build --show-bin-path)"
     profdata="$bin/codecov/default.profdata"
-    testbin="$bin/vaultPackageTests.xctest/Contents/MacOS/vaultPackageTests"
-    [[ -f "$profdata" && -f "$testbin" ]] || die "no coverage data; run ./build.sh test"
+    # SwiftPM builds one test bundle per test target; llvm-cov reads them all.
+    for bundle in "$bin"/*.xctest; do
+        [[ -d "$bundle" ]] || continue
+        objects+=(-object "$bundle/Contents/MacOS/$(basename "$bundle" .xctest)")
+    done
+    [[ -f "$profdata" && ${#objects[@]} -gt 0 ]] || die "no coverage data; run ./build.sh test"
 
-    report="$(xcrun llvm-cov report "$testbin" -instr-profile="$profdata" \
+    report="$(xcrun llvm-cov report "${objects[@]}" -instr-profile="$profdata" \
         -ignore-filename-regex="$COVERAGE_IGNORE" \
         -show-region-summary=true -show-branch-summary=false -use-color=false)"
     echo "$report"
@@ -1206,7 +1262,7 @@ The cases in 11.5–11.8 are the minimum. The gate decides completeness: whateve
 1. Configuration: missing file gives defaults; every key parses; comments, blank lines and whitespace are handled; `~/` expands; errors carry the right line number for unknown key, duplicate key, missing `=`, empty value, relative path, `image` without `.sparsebundle`, `timeout` values `0`, `-5`, `abc`, `1.5`, `1441`. With `allowTestKeys: false` the `test_` keys are unknown; with `true` they override. An unreadable file and a non-UTF-8 file give file-level errors.
 2. `ConfigurationError.description` renders `vault.conf line <n>: <message>` and `vault.conf: <message>`.
 3. `AttachedImage`: `decodeInfo` and `decodeAttach` on fixtures captured once from real `hdiutil` output (user names removed) give the right whole disk, volume disk and mount point; an attached-but-unmounted entry has `nil`s; malformed plists give `hdiutilFailed`.
-4. `HdiutilDiskImages` with `FakeProcessRunner`: the exact argument lists of 5.2, with and without `-mountpoint`; every result-mapping row; `launchFailed` → `io`; `timedOut` → `timedOut`; the passphrase is handed to the runner.
+4. `HdiutilDiskImages` with `FakeProcessRunner`: the exact argument lists of 5.2, with and without `-mountpoint`; every result-mapping row; `launchFailed` → `io`; `timedOut` → `timedOut`; create and attach hand the passphrase to the runner, info uses the method without one.
 5. `Detacher`: success with and without `volumeDisk`; busy on unmount and on eject, with the own PID filtered out and an unnamed PID shown as `?`; another dissent gives `diskArbitration`; a hanging arbitrator gives `timedOut` when the `ManualClock` passes the timeout.
 6. `Vault`: `imageExists`; `attachedImage` with a match through a symlink, without a match, with none; `create` on an existing image; `attach` on a missing image; mount-point creation and its failure; `restrictMountPoint` success and failure.
 7. `AutoClosePolicy`: idle without a session; `wait(until:)` capped at 30 s; `detach(.deadline)` at and after the deadline, including 60 s in the past; `busy` returns `true` once, then `false`; `detach(.retry)` after the retry interval; `start` after `busy` clears holders, retry and `hasNotified`.
@@ -1269,13 +1325,13 @@ Sleep, screen lock and logout cannot be triggered safely from tests; posting a f
 Work in this order. A step is done only when `./build.sh build`, `./build.sh lint` and `./build.sh test` pass, the last including the coverage gate over all code written so far. No step starts before the previous one is done.
 
 1. Scaffold: `Package.swift` with every target of section 3, `.swift-format`, `build.sh`, plist template. Both exempt directories get their two files with an empty body for now.
-2. `TestSupport` skeleton; `Configuration.swift` with 11.5 cases 1–2.
-3. `Passphrase.swift`, `VaultError.swift` with 11.5 case 11.
-4. `Ports.swift` and the matching fakes in `TestSupport`.
-5. `AttachedImage.swift`, `HdiutilDiskImages.swift`. Capture the `hdiutil` plist fixtures from a throwaway image under `/tmp`; 11.5 cases 3–4.
-6. `Detacher.swift`, `Vault.swift` with 11.5 cases 5–6.
+2. `TestSupport` skeleton; `VaultConfiguration.swift`, `ConfigurationError.swift` with 11.5 cases 1–2.
+3. `Passphrase.swift`, `VaultError.swift`, `HoldingProcess.swift` with 11.5 case 11.
+4. The files in `Ports/` and the matching fakes in `TestSupport`.
+5. `AttachedImage.swift`, `DiskImages.swift`, `HdiutilDiskImages.swift`. Capture the `hdiutil` plist fixtures from a throwaway image under `/tmp`; 11.5 cases 3–4.
+6. `DiskArbitrationStatus.swift`, `Detacher.swift`, `Vault.swift` with 11.5 cases 5–6.
 7. `AutoClosePolicy.swift`, `StatusFormatter.swift`, `Notifier.swift` with 11.5 cases 7–9.
-8. `AgentProtocol.swift` with 11.5 case 10.
+8. The files in `Wire/` with 11.5 case 10.
 9. VaultSystem, one adapter at a time, each with its 11.6 cases; `ThrowawayImage` with the first adapter that needs it.
 10. `VaultService` with 11.7 case 1.
 11. `AgentRequestHandler`, `AgentRuntime` with 11.7 cases 2–5.

@@ -4,6 +4,40 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.1.1, line length 187 16:04)
+
+- swift format lineLength set to 187 in .swift-format, the spec and AGENTS.md
+- rationale: user decision; matches the 187 character limit in the swift-coding-conventions skill, so the formatter and the conventions agree
+- version bump: none, configuration only
+
+### 2026-11-29 (v0.1.1, one type per file 16:01)
+
+- one top-level type per swift file, named after the type, now applies to every target; nested types stay with their parent
+- spec section 3 layout rewritten to match: Configuration.swift becomes VaultConfiguration.swift plus ConfigurationError.swift, the ports move to Sources/VaultKit/Ports and the wire protocol to Sources/VaultKit/Wire with one file per type, and HoldingProcess, DiskImages, DiskArbitrationStatus, ServiceEvent, VaultCommand, VaultSubcommand and Terminal get their own files
+- spec section 12, the plan and AGENTS.md now use the new file names; the step 1 placeholders were renamed to match
+- rationale: user decision; the swift-coding-conventions rule wins over the grouped files the spec had
+- version bump: none, documentation and file names only
+
+### 2026-11-29 (v0.1.1, step 1 scaffold 15:59)
+
+- Package.swift now has every target, product and dependency of spec section 3, with warnings as errors and NonisolatedNonsendingByDefault on all own targets
+- added the four exempt XPC files with empty bodies, one placeholder file per library and test target, and the launch agent plist template
+- removed the swift package template sources; build.sh is now executable
+- each placeholder is named after the first binding file of its target, so later steps fill it in rather than delete it
+- rationale: plan step 1; build, lint and test with the coverage gate all pass on the empty scaffold
+- version bump: 0.1.0 to 0.1.1 (PATCH - build structure only, no features or API)
+
+### 2026-11-29 (v0.1.0, pre-coding spec fixes 15:56)
+
+- build.sh coverage gate now passes every test bundle to llvm-cov as an object; swift 6.4 builds one bundle per test target, so the old single vaultPackageTests bundle no longer exists. script and spec copy kept identical
+- ProcessRunning.run and AgentClient.send split into a method without and one with a borrowing Passphrase; converting a noncopyable Passphrase to an optional consumes it, so the old signatures could not be called
+- XPCAgentListener uses @preconcurrency import XPC, since XPCReceivedMessage is not Sendable in the SDK
+- TestSupport depends on VaultSystem directly, as ThrowawayImage uses the real process runner
+- VaultKitInfo.version is the single project version, starting at 0.1.0 and set to 1.0.0 at acceptance
+- implementation plan aligned: steps 1, 4, 8, 12 and 13 and the risks table reflect these fixes
+- rationale: each issue was confirmed by a throwaway prototype under swift 6.4.2 and the macOS 26.2 SDK before coding starts
+- version bump: none, documentation and build script only
+
 ### 2026-11-29 (v0.1.0, copyright without year 15:47)
 
 - removed the year from the copyright notice in LICENSE
