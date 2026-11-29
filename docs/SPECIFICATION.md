@@ -111,14 +111,19 @@ vault/
 │   ├── VaultSystem/                         measured · thin real adapters
 │   │   ├── SystemProcessRunner.swift
 │   │   ├── SystemDiskArbitration.swift
+│   │   ├── DiskArbitrationSession.swift     internal actor owning the DASession
+│   │   ├── DiskEventForwarder.swift         internal, DA notification callbacks
+│   │   ├── DiskOperationCompletion.swift    internal, one result per unmount or eject
 │   │   ├── SystemProcessInspector.swift
 │   │   ├── SystemPowerEvents.swift
+│   │   ├── PowerChangeAcknowledgement.swift internal, allows one sleep once
 │   │   ├── SystemScreenLockEvents.swift
 │   │   ├── SystemSignalEvents.swift
 │   │   ├── SystemClock.swift
 │   │   ├── SystemFileSystem.swift
 │   │   ├── TerminalPassphraseReader.swift
 │   │   ├── StreamPassphraseReader.swift
+│   │   ├── PassphraseLine.swift             internal, shared line reading of both readers
 │   │   ├── Terminal.swift
 │   │   └── SystemLog.swift
 │   ├── VaultAgentCore/                      measured
@@ -491,7 +496,7 @@ Each adapter is a public type conforming to one port. Its default initializer us
 | `SystemProcessRunner` | `ProcessRunning` | `Foundation.Process`, `Pipe`, `terminationHandler` | `/bin/cat` echoes passphrase plus NUL; `/usr/bin/false` returns status 1; a missing path throws `launchFailed`; `/bin/sleep 5` with a 100 ms timeout throws `timedOut` and the process is gone |
 | `SystemDiskArbitration` | `DiskArbitrating` | `DASession` on a private serial queue; `DADiskUnmount`, `DADiskEject`; description-changed callback on `kDADiskDescriptionVolumePathKey` and disappeared callback, bridged into one `AsyncStream` | A `ThrowawayImage` yields `volumeMounted`, then `unmount` and `eject` succeed and `disappeared` arrives; a held `FileHandle` gives `dissented(unixBusy)`; a BSD name DiskArbitration cannot use gives `kDAReturnBadArgument`; a caller cancelled before DiskArbitration answers gets `kDAReturnError` at once; ejecting `disk999` gives another dissent; an unmount event (volume path cleared) yields nothing |
 | `SystemProcessInspector` | `ProcessInspecting` | `proc_listpidspath` with `PROC_LISTPIDSPATH_PATH_IS_VOLUME`, `proc_name`, `getpid` | The test's own PID is listed while it holds a file on a throwaway volume; an unused path gives `[]`; `name(of: Int32.max)` is `nil` |
-| `SystemPowerEvents` | `PowerEventSource` | `IORegisterForSystemPower`, `IONotificationPortSetDispatchQueue`, `IOAllowPowerChange` | Registration runs in the test process. The C callback forwards to an internal `handle(messageType:argument:)`, which tests call directly with `kIOMessageCanSystemSleep`, `kIOMessageSystemWillSleep`, `kIOMessageSystemHasPoweredOn` and an unknown message. `allow()` is called twice (idempotent). An injected `fallbackDelay` (default 20 s) of 50 ms proves the adapter allows sleep on its own. An injected registration function that fails proves the failure path |
+| `SystemPowerEvents` | `PowerEventSource` | `IORegisterForSystemPower`, `IONotificationPortSetDispatchQueue`, `IOAllowPowerChange` | Registration runs in the test process; `isRegistered` tells the runtime whether it succeeded. Tests also call the C callback directly. The C callback forwards to an internal `handle(messageType:argument:)`, which tests call directly with `kIOMessageCanSystemSleep`, `kIOMessageSystemWillSleep`, `kIOMessageSystemHasPoweredOn` and an unknown message. `allow()` is called twice (idempotent). An injected `fallbackDelay` (default 20 s) of 50 ms proves the adapter allows sleep on its own. An injected registration function that fails proves the failure path |
 | `SystemScreenLockEvents` | `EventSource` | `DistributedNotificationCenter` observer | An injected notification name (default `com.apple.screenIsLocked`) unique to the test is posted, so the real agent never sees it |
 | `SystemSignalEvents` | `EventSource` | `signal(_, SIG_IGN)` plus a `DispatchSource` signal source | An injected signal (default `SIGTERM`); tests use `SIGUSR2` and `raise` |
 | `SystemClock` | `WallClock` | `Date()`, `DispatchSourceTimer` scheduled with `wallDeadline` | Sleeping until now + 50 ms returns; a deadline in the past returns at once; cancelling the task throws `CancellationError` |
@@ -688,7 +693,7 @@ The timeout, error messages and exit codes for an unreachable agent all live in 
 XPC carries exactly one type, `AgentPacket`, in both directions. All encoding, decoding and versioning happens in VaultKit's `AgentWire`, so it is measured; the XPC adapters only move packets. The passphrase never goes into JSON: it travels as raw bytes in `secret`, so no base64 `String` of it ever exists.
 
 ```swift
-public enum VaultKitInfo { public static let version = "0.8.0" }   // the project version, kept current
+public enum VaultKitInfo { public static let version = "0.9.0" }   // the project version, kept current
 
 public enum AgentProtocol {
     public static let version = 1

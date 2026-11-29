@@ -119,7 +119,7 @@ Before writing Swift code, load the `swift-coding-conventions` and `swift-concur
 
 ## Phase 4 — VaultSystem adapters
 
-### Step 9: Real adapters, one at a time (spec 5.3, 11.6)
+### Step 9: Real adapters, one at a time (spec 5.3, 11.6) — done 2026-11-29
 
 Each adapter gets its system test exactly as in the 5.3 table, followed by a gate run. Suites that touch disk images are `.serialized`, and no system test waits longer than 2 s.
 
@@ -131,12 +131,12 @@ Each adapter gets its system test exactly as in the 5.3 table, followed by a gat
 - [x] `SystemDiskArbitration`: `DASession` on a private queue, unmount and eject, volume-path and disappeared callbacks bridged into one `AsyncStream`; tests for mount event, success, busy with a held file, `disk999`, unmount event yielding nothing. Also assert `DiskArbitrationStatus.busy == kDAReturnBusy`
 - [x] `SystemSignalEvents`: `SIG_IGN` plus a `DispatchSource`; test with `SIGUSR2` and `raise`
 - [x] `SystemScreenLockEvents`: `DistributedNotificationCenter` with an injected, test-unique name
-- [ ] `SystemPowerEvents`: IOKit registration, `handle(messageType:argument:)` reachable from tests, idempotent `allow()`, injected `fallbackDelay` and an injected registration function that can fail
+- [x] `SystemPowerEvents`: IOKit registration, `handle(messageType:argument:)` reachable from tests, idempotent `allow()`, injected `fallbackDelay` and an injected registration function that can fail
 - [x] `StreamPassphraseReader`: `read(2)` on a file descriptor; tests over a `pipe` with a line, `\r\n`, EOF without a newline, empty input, too long (more than 1023 bytes); zeroes its buffer
 - [x] `TerminalPassphraseReader`: `open(O_RDWR | O_NOCTTY)`, termios echo off and restored on every path; tests over an `openpty` pair covering the prompt, echo restored, empty input, 1024 bytes, a missing path
 - [x] `Terminal.swift`, `Terminal.isInteractive(fileDescriptor:)`: pty slave gives `true`, pipe gives `false`
 - [x] `SystemLog`: `os.Logger(subsystem: "com.panjas.vault", category:)`, both levels called, paths and names `privacy: .public`
-- [ ] Exit check
+- [x] Exit check
 
 ---
 

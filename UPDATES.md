@@ -4,6 +4,15 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.9.0, step 9 power events 17:06)
+
+- added SystemPowerEvents with PowerChangeAcknowledgement: can-sleep is allowed at once, will-sleep is delivered with an acknowledgement that allows the sleep only once, and a fallback allows it on its own after 20 s
+- the IOKit message constants are computed from iokit_common_msg, since the macros are not imported; the registration is injected so a test can make it fail, and isRegistered reports it
+- the spec layout lists the five internal VaultSystem helpers added in step 9
+- all twelve adapters of spec 5.3 done; VaultKit and VaultSystem at 100% coverage, the gate passes on repeated runs
+- rationale: plan step 9, end of phase 4
+- version bump: 0.8.0 to 0.9.0 (MINOR - new public VaultSystem adapters)
+
 ### 2026-11-29 (v0.8.0, step 9 disk arbitration and gate fix 17:05)
 
 - added SystemDiskArbitration: an internal actor owns the session, which is not Sendable; the C callbacks reach Swift through retained context objects, and each unmount or eject completes exactly once, from the callback or from cancellation of the caller
