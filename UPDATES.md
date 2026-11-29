@@ -4,6 +4,12 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.14.1, step 15 install verified 18:48)
+
+- the user ran ./build.sh install and ./build.sh uninstall by hand without a real vault image; afterwards no binaries, plist or job remain
+- rationale: plan step 15, which only the user runs
+- version bump: none, no code changed
+
 ### 2026-11-29 (v0.14.1, test stability fixes 18:17)
 
 - commit f721d2e was made although its test run had failed: the command chain read the exit status of a pipe instead of ./build.sh test; AGENTS.md now forbids that

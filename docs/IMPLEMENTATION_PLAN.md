@@ -203,11 +203,11 @@ Each adapter gets its system test exactly as in the 5.3 table, followed by a gat
 
 ## Phase 8 — Installation, documentation, acceptance
 
-### Step 15: Install and uninstall (spec 9)
+### Step 15: Install and uninstall (spec 9) — done 2026-11-29, verified by the user
 
-- [ ] With no real vault image present, the user runs `./build.sh install`: the binaries are in `~/.local/bin`, the plist is in `~/Library/LaunchAgents`, and `launchctl print gui/$(id -u)/com.panjas.vault-agent` shows the job running
-- [ ] The user runs `./build.sh uninstall`: binaries, plist and job are gone; the image and configuration file are untouched
-- [ ] Only the user runs these commands; the agent does not
+- [x] With no real vault image present, the user runs `./build.sh install`: the binaries are in `~/.local/bin`, the plist is in `~/Library/LaunchAgents`, and `launchctl print gui/$(id -u)/com.panjas.vault-agent` shows the job running
+- [x] The user runs `./build.sh uninstall`: binaries, plist and job are gone; the image and configuration file are untouched
+- [x] Only the user runs these commands; the agent does not
 
 ### Step 16: README (spec 9)
 
@@ -226,7 +226,7 @@ Written once the MVP is done (phases 1 to 7 complete: agent and CLI working, int
 - [ ] `grep -rnE '@unchecked|nonisolated\(unsafe\)|fatalError|preconditionFailure|assertionFailure|try!|readpassphrase|^#if' Sources/VaultKit Sources/VaultSystem Sources/VaultAgentCore Sources/VaultCLICore` prints nothing
 - [ ] `grep -rnE '\.disabled|\.enabled\(if:|withKnownIssue' Tests` prints nothing
 - [ ] The exempt files match 5.6, apart from SDK-forced changes
-- [ ] Install and uninstall verified (step 15)
+- [x] Install and uninstall verified (step 15)
 - [ ] The README is complete (step 16)
 - [ ] The user passes manual checks 1 to 5 from 11.10 (timeout, sleep, screen lock, logout, busy at sleep)
 
