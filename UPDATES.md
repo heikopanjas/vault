@@ -4,6 +4,17 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.8.0, step 9 first adapters 16:57)
+
+- added the VaultSystem adapters SystemProcessRunner, SystemFileSystem, SystemClock, SystemProcessInspector, SystemSignalEvents, SystemScreenLockEvents, StreamPassphraseReader, TerminalPassphraseReader, Terminal and SystemLog, each with system tests against real macOS
+- the process runner writes the passphrase straight from its buffer into the stdin pipe, disables SIGPIPE on that pipe, and drains stdout and stderr in the background
+- both passphrase readers share one internal line reader, so the length, empty and carriage return rules and the buffer zeroing live in one place
+- SystemClock always activates its dispatch timer before releasing it: releasing a never-activated source crashes, which a sleep cancelled before it started did in the parallel test run
+- added ThrowawayImage and EventRecorder to TestSupport; the recorder reads a stream once in the background, since cancelling an AsyncStream iteration ends the stream
+- VaultSystem at 100% coverage, five repeated runs without flakes or leftovers
+- rationale: plan step 9, checkpoint before the DiskArbitration and IOKit power adapters
+- version bump: none yet, step 9 bumps once when all adapters are done
+
 ### 2026-11-29 (v0.8.0, step 8 wire protocol 16:27)
 
 - added the wire protocol in Sources/VaultKit/Wire, one file per type: VaultKitInfo, AgentProtocol, AgentPacket, AgentVersionProbe, AgentEnvelope, AgentRequest, AgentReply, AgentFailure with the VaultError mapping, JSONCoding, FoundationJSONCoding and AgentWire

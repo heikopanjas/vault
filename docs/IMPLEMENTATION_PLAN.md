@@ -123,19 +123,19 @@ Before writing Swift code, load the `swift-coding-conventions` and `swift-concur
 
 Each adapter gets its system test exactly as in the 5.3 table, followed by a gate run. Suites that touch disk images are `.serialized`, and no system test waits longer than 2 s.
 
-- [ ] `SystemProcessRunner`: `Process` and `Pipe`; writes the passphrase plus NUL to stdin, closes stdin, enforces the timeout by terminating. Tests: `/bin/cat`, `/usr/bin/false`, a missing path, `/bin/sleep 5` with 100 ms
-- [ ] `Tests/TestSupport/ThrowawayImage`: creates a small image with real `hdiutil` in a temp directory, always detaches and deletes it
-- [ ] `SystemFileSystem`: every method on a temp directory, plus each failure
-- [ ] `SystemClock`: `wallDeadline` timer; tests for 50 ms, a past deadline, cancellation
-- [ ] `SystemProcessInspector`: `proc_listpidspath`, `proc_name`, `getpid`; tests with a held file on a throwaway volume, an unused path, `Int32.max`
+- [x] `SystemProcessRunner`: `Process` and `Pipe`; writes the passphrase plus NUL to stdin, closes stdin, enforces the timeout by terminating. Tests: `/bin/cat`, `/usr/bin/false`, a missing path, `/bin/sleep 5` with 100 ms
+- [x] `Tests/TestSupport/ThrowawayImage`: creates a small image with real `hdiutil` in a temp directory, always detaches and deletes it
+- [x] `SystemFileSystem`: every method on a temp directory, plus each failure
+- [x] `SystemClock`: `wallDeadline` timer; tests for 50 ms, a past deadline, cancellation
+- [x] `SystemProcessInspector`: `proc_listpidspath`, `proc_name`, `getpid`; tests with a held file on a throwaway volume, an unused path, `Int32.max`
 - [ ] `SystemDiskArbitration`: `DASession` on a private queue, unmount and eject, volume-path and disappeared callbacks bridged into one `AsyncStream`; tests for mount event, success, busy with a held file, `disk999`, unmount event yielding nothing. Also assert `DiskArbitrationStatus.busy == kDAReturnBusy`
-- [ ] `SystemSignalEvents`: `SIG_IGN` plus a `DispatchSource`; test with `SIGUSR2` and `raise`
-- [ ] `SystemScreenLockEvents`: `DistributedNotificationCenter` with an injected, test-unique name
+- [x] `SystemSignalEvents`: `SIG_IGN` plus a `DispatchSource`; test with `SIGUSR2` and `raise`
+- [x] `SystemScreenLockEvents`: `DistributedNotificationCenter` with an injected, test-unique name
 - [ ] `SystemPowerEvents`: IOKit registration, `handle(messageType:argument:)` reachable from tests, idempotent `allow()`, injected `fallbackDelay` and an injected registration function that can fail
-- [ ] `StreamPassphraseReader`: `read(2)` on a file descriptor; tests over a `pipe` with a line, `\r\n`, EOF without a newline, empty input, too long (more than 1023 bytes); zeroes its buffer
-- [ ] `TerminalPassphraseReader`: `open(O_RDWR | O_NOCTTY)`, termios echo off and restored on every path; tests over an `openpty` pair covering the prompt, echo restored, empty input, 1024 bytes, a missing path
-- [ ] `Terminal.swift`, `Terminal.isInteractive(fileDescriptor:)`: pty slave gives `true`, pipe gives `false`
-- [ ] `SystemLog`: `os.Logger(subsystem: "com.panjas.vault", category:)`, both levels called, paths and names `privacy: .public`
+- [x] `StreamPassphraseReader`: `read(2)` on a file descriptor; tests over a `pipe` with a line, `\r\n`, EOF without a newline, empty input, too long (more than 1023 bytes); zeroes its buffer
+- [x] `TerminalPassphraseReader`: `open(O_RDWR | O_NOCTTY)`, termios echo off and restored on every path; tests over an `openpty` pair covering the prompt, echo restored, empty input, 1024 bytes, a missing path
+- [x] `Terminal.swift`, `Terminal.isInteractive(fileDescriptor:)`: pty slave gives `true`, pipe gives `false`
+- [x] `SystemLog`: `os.Logger(subsystem: "com.panjas.vault", category:)`, both levels called, paths and names `privacy: .public`
 - [ ] Exit check
 
 ---
