@@ -4,6 +4,17 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.11.0, step 11 handler and runtime 17:40)
+
+- added AgentRequestHandler: decode, service, encode, with the reply-encoding fallbacks of spec 6 and its own secret copy zeroed on every path
+- added AgentRuntime with Sources, live over the real adapters, start and listenFailed; a failed IOKit power registration is passed in as powerRegistered and logged at start, so the branch is reachable from a test
+- end-to-end tests run the handler over the real adapters and a throwaway image: open, status, extend, close, busy close with a held file, wrong passphrase and auto-close after test_timeout_seconds = 1
+- the live tests use SIGUSR1 and SIGUSR2 and unique screen-lock names, so the test process keeps its SIGTERM and the real agent never sees them
+- the spec notes that the handler's zeroed secret copy cannot be observed by a test
+- VaultAgentCore at 100% coverage, eight repeated runs without failures or hangs
+- rationale: plan step 11, end of phase 5
+- version bump: 0.10.0 to 0.11.0 (MINOR - new public handler and runtime API)
+
 ### 2026-11-29 (v0.10.0, step 10 vault service 17:36)
 
 - added the VaultService actor and ServiceEvent: every row of the spec 7.3 state machine, adoption, the sleep budget, one notification per session and logging as in 7.7

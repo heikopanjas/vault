@@ -543,7 +543,8 @@ public struct AgentRuntime: Sendable {
         public var screenLock: any EventSource, stop: any EventSource
     }
     public let serviceName: String
-    public init(service: VaultService, sources: Sources, log: any VaultLogging, serviceName: String)
+    /// powerRegistered: whether the power source registered with IOKit; a failure is logged at start.
+    public init(service: VaultService, sources: Sources, log: any VaultLogging, serviceName: String, powerRegistered: Bool = true)
     public static func live(environment: [String: String], allowTestKeys: Bool,
                             stopSignal: Int32 = SIGTERM,
                             screenLockName: String = "com.apple.screenIsLocked") -> AgentRuntime
@@ -699,7 +700,7 @@ The timeout, error messages and exit codes for an unreachable agent all live in 
 XPC carries exactly one type, `AgentPacket`, in both directions. All encoding, decoding and versioning happens in VaultKit's `AgentWire`, so it is measured; the XPC adapters only move packets. The passphrase never goes into JSON: it travels as raw bytes in `secret`, so no base64 `String` of it ever exists.
 
 ```swift
-public enum VaultKitInfo { public static let version = "0.10.0" }   // the project version, kept current
+public enum VaultKitInfo { public static let version = "0.11.0" }   // the project version, kept current
 
 public enum AgentProtocol {
     public static let version = 1
@@ -1315,8 +1316,8 @@ Every row of the adapter table in 5.3, as described there, plus `DiskArbitration
 ### 11.7 VaultAgentCore cases
 
 1. `VaultService` with fakes and a `ManualClock`: every row of the 7.3 table. Also: the notification once per session; the sleep budget (acknowledged after a fast detach, and when the budget runs out on a hanging detach); `invalidConfiguration` for each request; adoption at start for mounted, attached-but-unmounted, non-matching and no image; `secret` zeroed after `open`.
-2. `AgentRequestHandler`: `nil` packet; version mismatch; each request; reply-encoding failure and double failure with `FailingJSONCoding`; its own `secret` copy zeroed.
-3. `AgentRuntime` with fake sources: the start log line; each source forwarded to the service; stop runs `service.stop()` and then `onStop(0)`; `listenFailed` logs and returns 69.
+2. `AgentRequestHandler`: `nil` packet; version mismatch; each request; reply-encoding failure and double failure with `FailingJSONCoding`. The handler zeroes its own `secret` copy on every path; `Data` has value semantics, so that copy cannot be observed from a test and is checked by review.
+3. `AgentRuntime` with fake sources: the start log line; a failed power registration logged; each source forwarded to the service; stop runs `service.stop()` and then `onStop(0)`; `listenFailed` logs and returns 69.
 4. `AgentRuntime.live` (system tier): built with a temporary `VAULT_CONFIG`, `stopSignal: SIGUSR2` and a unique screen-lock name. `start` returns a handler that answers `.status` with `closed`; raising SIGUSR2 leads to `onStop(0)`.
 5. End to end (system tier): `AgentRequestHandler` over real adapters and a `ThrowawayImage`. Covers open, status, extend, close, busy close with a held file, and auto-close with `test_timeout_seconds = 1`.
 

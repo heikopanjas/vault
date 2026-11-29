@@ -157,12 +157,12 @@ Each adapter gets its system test exactly as in the 5.3 table, followed by a gat
 - [x] Tests: every 7.3 row with fakes and `ManualClock`, plus the extra cases listed in 11.7.1
 - [x] Exit check
 
-### Step 11: Request handler and runtime (spec 5.4, 6, 7.1, 11.7 cases 2–5)
+### Step 11: Request handler and runtime (spec 5.4, 6, 7.1, 11.7 cases 2–5) — done 2026-11-29
 
-- [ ] `Sources/VaultAgentCore/AgentRequestHandler.swift`: a `nil` packet gives `malformed request`; version mismatch; dispatch; reply-encoding fallback, and an empty `json` when that also fails; zeroes its own `secret` copy
-- [ ] `Sources/VaultAgentCore/AgentRuntime.swift`: `Sources`, `start(onStop:)` (start log line, adoption, one task per source, stop calls `service.stop()` then `onStop(0)`), `listenFailed` (logs, returns 69), `live(environment:allowTestKeys:stopSignal:screenLockName:)`
-- [ ] Tests: 11.7.2 and 11.7.3 with fakes; 11.7.4 `live` with a temporary `VAULT_CONFIG`, `SIGUSR2` and a unique screen-lock name; 11.7.5 end to end over real adapters with a `ThrowawayImage` (open, status, extend, close, busy close, auto-close with `test_timeout_seconds = 1`)
-- [ ] Exit check
+- [x] `Sources/VaultAgentCore/AgentRequestHandler.swift`: a `nil` packet gives `malformed request`; version mismatch; dispatch; reply-encoding fallback, and an empty `json` when that also fails; zeroes its own `secret` copy
+- [x] `Sources/VaultAgentCore/AgentRuntime.swift`: `Sources`, `start(onStop:)` (start log line, adoption, one task per source, stop calls `service.stop()` then `onStop(0)`), `listenFailed` (logs, returns 69), `live(environment:allowTestKeys:stopSignal:screenLockName:)`
+- [x] Tests: 11.7.2 and 11.7.3 with fakes; 11.7.4 `live` with a temporary `VAULT_CONFIG`, `SIGUSR2` and a unique screen-lock name; 11.7.5 end to end over real adapters with a `ThrowawayImage` (open, status, extend, close, busy close, auto-close with `test_timeout_seconds = 1`)
+- [x] Exit check
 
 ---
 
