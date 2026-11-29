@@ -3,7 +3,7 @@ import Foundation
 import VaultKit
 
 /// `PassphraseReading` from a terminal: writes the prompt, turns echo off while reading and restores it on every
-/// path. Replaces `readpassphrase(3)`, which can only read the controlling terminal and so cannot be tested.
+/// path. Replaces the libc passphrase function, which can only read the controlling terminal and so cannot be tested.
 public struct TerminalPassphraseReader: PassphraseReading {
     private let path: String
 

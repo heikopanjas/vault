@@ -628,6 +628,8 @@ catch {
     exit(runtime.listenFailed(error))
 }
 withExtendedLifetime(listener) {
+    // Without an input source the main run loop returns at once and the agent would exit.
+    RunLoop.main.add(NSMachPort(), forMode: .default)
     RunLoop.main.run()  // distributed notifications need the main run loop
 }
 ```
@@ -706,12 +708,14 @@ struct XPCAgentTransport: AgentTransport {
 
 The timeout, error messages and exit codes for an unreachable agent all live in `AgentClient` and `VaultCLI`, where they are measured.
 
+`RunLoop.main.run()` returns at once when the main run loop has no input source, and neither the XPC listener nor the distributed notification observer adds one; the integration tests showed the agent exiting with status 0 right after start. `main.swift` therefore adds an `NSMachPort` to the main run loop before running it. This is the only change to the listings beyond the agreed `@preconcurrency import XPC` and `swift format` line breaks.
+
 ## 6. Wire protocol
 
 XPC carries exactly one type, `AgentPacket`, in both directions. All encoding, decoding and versioning happens in VaultKit's `AgentWire`, so it is measured; the XPC adapters only move packets. The passphrase never goes into JSON: it travels as raw bytes in `secret`, so no base64 `String` of it ever exists.
 
 ```swift
-public enum VaultKitInfo { public static let version = "0.13.0" }   // the project version, kept current
+public enum VaultKitInfo { public static let version = "0.14.0" }   // the project version, kept current
 
 public enum AgentProtocol {
     public static let version = 1
@@ -1354,7 +1358,7 @@ Every row of the adapter table in 5.3, as described there, plus `DiskArbitration
 10. A plain `hdiutil attach -stdinpass -mountpoint <tmp>/mnt` of the test image by the test makes `status` report open within 5 s (adoption).
 11. `launchctl kickstart -k` on the test agent while open: the image is detached within 35 s, and `status` then prints `closed`.
 12. `launchctl kill SIGKILL` on the test agent while open: launchd restarts it, and within 15 s `status` reports open (adoption at start).
-13. A second `open` with empty stdin exits 0 and the new deadline is later than the first.
+13. A second `open` with empty stdin exits 0 and the new deadline is later than the first. The CLI prints no deadline, so the test compares the `auto-close at` timestamps the test agent logged for the open and the extend.
 14. `open` with a wrong passphrase exits 1, stderr is `vault: wrong passphrase`, nothing is attached.
 15. A config line `timeout = abc`: `status` exits 78 and stderr names `timeout`.
 16. `VAULT_AGENT_SERVICE` set to an unregistered name: `status` exits 69. `vault frobnicate` exits 64. `vault` without arguments exits 0.

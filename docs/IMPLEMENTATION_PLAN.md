@@ -192,12 +192,12 @@ Each adapter gets its system test exactly as in the 5.3 table, followed by a gat
 - [x] Each file is at most 60 lines; `build.sh` checks this
 - [x] Exit check
 
-### Step 14: Integration harness and cases (spec 11.4, 11.9)
+### Step 14: Integration harness and cases (spec 11.4, 11.9) — done 2026-11-29
 
-- [ ] `Tests/IntegrationTests/Harness.swift`: `withHarness(config:_:)` with a temp directory, `vault.conf`, a test plist with a unique label, `launchctl bootstrap`, `run(_:stdin:)` with a minimal environment, `waitUntil(timeout:_:)` polling every 250 ms, and cleanup on every path (bootout and wait, `hdiutil detach`, delete the directory). Fails without `VAULT_BIN_DIR`
-- [ ] Integration cases 1 to 16 from 11.9
-- [ ] Check that after a full run no test image is attached, no `vault-test-*` directory remains, and `launchctl list | grep vault-agent.test` prints nothing
-- [ ] Exit check (needs a logged-in GUI session)
+- [x] `Tests/IntegrationTests/Harness.swift`: `withHarness(config:_:)` with a temp directory, `vault.conf`, a test plist with a unique label, `launchctl bootstrap`, `run(_:stdin:)` with a minimal environment, `waitUntil(timeout:_:)` polling every 250 ms, and cleanup on every path (bootout and wait, `hdiutil detach`, delete the directory). Fails without `VAULT_BIN_DIR`
+- [x] Integration cases 1 to 16 from 11.9
+- [x] Check that after a full run no test image is attached, no `vault-test-*` directory remains, and `launchctl list | grep vault-agent.test` prints nothing
+- [x] Exit check (needs a logged-in GUI session)
 
 ---
 

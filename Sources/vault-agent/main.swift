@@ -18,5 +18,7 @@ catch {
     exit(runtime.listenFailed(error))
 }
 withExtendedLifetime(listener) {
+    // Without an input source the main run loop returns at once and the agent would exit.
+    RunLoop.main.add(NSMachPort(), forMode: .default)
     RunLoop.main.run()  // distributed notifications need the main run loop
 }

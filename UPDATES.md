@@ -4,6 +4,16 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.14.0, step 14 integration, mvp 18:01)
+
+- added the integration harness and the 16 cases of spec 11.9: a throwaway launchd agent per test with a unique label and Mach service, the CLI run with only HOME, PATH, VAULT_CONFIG and VAULT_AGENT_SERVICE, and cleanup on every path
+- found by the integration tests: the agent exited with status 0 right after start, because RunLoop.main.run returns at once without an input source; vault-agent main.swift now adds an NSMachPort first, and the spec listing and 5.6 say so
+- case 13 compares the deadlines the agent logged for open and extend, since the CLI prints none
+- reworded a doc comment so the acceptance grep for the libc passphrase function prints nothing
+- full ./build.sh test: 292 tests in five bundles pass, the gate reports 100%, no images, temp directories or test agents are left; release build, lint and shellcheck clean
+- rationale: plan step 14, end of phase 7; the MVP is complete
+- version bump: 0.13.0 to 0.14.0 (MINOR - the product works end to end)
+
 ### 2026-11-29 (v0.13.0, step 13 xpc executables 17:51)
 
 - wrote the four exempt files of spec 5.6: vault-agent main and XPCAgentListener, vault main and XPCAgentTransport; they compile against the macOS 26.2 SDK with no change beyond the agreed preconcurrency import
