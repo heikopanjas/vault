@@ -4,6 +4,15 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.16.0, init mount option 20:11)
+
+- vault init takes --mount, the mount point; init attaches the new image there, creating the directory, and writes mount into vault.conf together with image and timeout
+- the path rules match IMAGE: ~/ is the home directory, a relative path starts at the working directory; an empty --mount or one with a line break is a usage error
+- the settings to write are collected where each path is resolved, so no unreachable fallback is left for the coverage gate
+- integration case 17 now starts from a config with only a comment and checks that init writes image, mount and timeout
+- rationale: user request
+- version bump: 0.15.0 to 0.16.0 (MINOR - new option)
+
 ### 2026-11-29 (v0.15.0, init image path, name and timeout; open timeout 20:06)
 
 - vault init takes the image path as an optional positional argument, a --name option for the volume name (default Vault, passed to hdiutil -volname) and a --timeout option in minutes; a relative path starts at the working directory

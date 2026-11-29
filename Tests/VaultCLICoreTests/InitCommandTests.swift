@@ -68,6 +68,30 @@ import VaultKit
         #expect(fixture.fileSystem.text(at: CLIFixture.configurationURL) == "image = \(path)\n")
     }
 
+    @Test(arguments: [
+        ("~/mnt/keys", "/Users/tester/mnt/keys"),
+        ("/Users/tester/vault", "/Users/tester/vault"),
+        ("mnt", "/Users/tester/work/mnt")
+    ])
+    func mountIsUsedAndWrittenToTheConfiguration(argument: String, path: String) async throws {
+        let fixture = try Self.fixture()
+        try Self.scriptSuccess(fixture)
+        #expect(await VaultCLICoreRunner.run(["init", "--mount", argument], fixture) == 0)
+        let attach = try #require(fixture.runner.calls.dropFirst().first?.arguments)
+        let index = try #require(attach.firstIndex(of: "-mountpoint"))
+        #expect(attach[index + 1] == path)
+        #expect(fixture.fileSystem.directoryExists(at: URL(filePath: path)) == true)
+        #expect(fixture.fileSystem.text(at: CLIFixture.configurationURL) == "mount = \(path)\n")
+    }
+
+    @Test func allSettingsAreWrittenInOneGo() async throws {
+        let fixture = try Self.fixture()
+        try Self.scriptSuccess(fixture)
+        let arguments = ["init", "~/Keys.sparsebundle", "--mount", "~/Keys", "--name", "Keys", "--timeout", "30"]
+        #expect(await VaultCLICoreRunner.run(arguments, fixture) == 0)
+        #expect(fixture.fileSystem.text(at: CLIFixture.configurationURL) == "image = /Users/tester/Keys.sparsebundle\nmount = /Users/tester/Keys\ntimeout = 30\n")
+    }
+
     @Test func nameBecomesTheVolumeName() async throws {
         let fixture = try Self.fixture()
         try Self.scriptSuccess(fixture)
@@ -98,6 +122,8 @@ import VaultKit
     @Test(arguments: [
         (["init", "/Users/tester/Keys.dmg"], "IMAGE must end in .sparsebundle"),
         (["init", "/Users/tester/a\nb.sparsebundle"], "IMAGE must not contain a line break"),
+        (["init", "--mount", ""], "--mount must not be empty"),
+        (["init", "--mount", "/Users/tester/a\nb"], "--mount must not contain a line break"),
         (["init", "--name", ""], "--name must not be empty"),
         (["init", "--name", "a/b"], "--name must not contain / or :"),
         (["init", "--name", "a:b"], "--name must not contain / or :"),

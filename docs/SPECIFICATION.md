@@ -184,7 +184,7 @@ The file names above are binding. Every Swift file holds exactly one top-level t
 
 All settings live in one plain-text file read by both the agent and the CLI. There are no environment-variable overrides of individual settings.
 
-**Location.** `~/.config/vault/vault.conf`. The environment variable `VAULT_CONFIG`, when set and non-empty, replaces this path with an absolute path; tests use it. A missing file means all defaults; a missing directory is not an error. Only `vault init` writes this file, and only the keys given on its command line (section 8.2): it replaces the line that sets a key, appends a key that is not set yet, and keeps comments and every other line as they are (`VaultConfiguration.updatedText`). The file is written atomically, creating missing directories.
+**Location.** `~/.config/vault/vault.conf`. The environment variable `VAULT_CONFIG`, when set and non-empty, replaces this path with an absolute path; tests use it. A missing file means all defaults; a missing directory is not an error. Only `vault init` writes this file, and only the keys given on its command line (`image`, `mount`, `timeout`; section 8.2): it replaces the line that sets a key, appends a key that is not set yet, and keeps comments and every other line as they are (`VaultConfiguration.updatedText`). The file is written atomically, creating missing directories.
 
 **Format.** UTF-8 text, one setting per line as `key = value`. Whitespace around the key, the `=` and the value is trimmed. A line whose first non-blank character is `#` is a comment; blank lines are ignored. Values are taken literally, with no quoting or escapes. A value starting with `~/` has `~` replaced by the user's home directory.
 
@@ -218,7 +218,7 @@ timeout = 20
 
 **When it is read.**
 
-- The CLI reads it only in `init` (for `image` and `mount`), which may then write `image` and `timeout` back.
+- The CLI reads it only in `init` (for `image` and `mount`), which may then write `image`, `mount` and `timeout` back.
 - The agent reads it at startup and again at the start of every XPC request, so edits take effect without restarting the agent.
 - An open session keeps the image, mount point and timeout it was opened or adopted with until it closes; `extend` uses the timeout from the current file. An `open` or `extend` request that carries a timeout (`vault open --timeout`) uses that one instead, for this session only.
 - When the file is invalid, the agent stays running, keeps serving the active session's timers and power events, and answers every request with `invalidConfiguration`.
@@ -718,7 +718,7 @@ The timeout, error messages and exit codes for an unreachable agent all live in 
 XPC carries exactly one type, `AgentPacket`, in both directions. All encoding, decoding and versioning happens in VaultKit's `AgentWire`, so it is measured; the XPC adapters only move packets. The passphrase never goes into JSON: it travels as raw bytes in `secret`, so no base64 `String` of it ever exists.
 
 ```swift
-public enum VaultKitInfo { public static let version = "0.15.0" }   // the project version, kept current
+public enum VaultKitInfo { public static let version = "0.16.0" }   // the project version, kept current
 
 public enum AgentProtocol {
     public static let version = 2   // 2: open and extend carry an optional timeout
@@ -910,7 +910,7 @@ With no holder list (timeout): `Could not close the vault. Retrying until it is 
 
 | Command | Steps | stdout on success |
 | --- | --- | --- |
-| `vault init [IMAGE] [--name <name>] [--timeout <minutes>]` | Runs locally through VaultKit, without the agent. 0. Usage errors (exit 64): `IMAGE` not ending in `.sparsebundle` or containing a line break; an empty `--name` or one containing `/` or `:`; a `--timeout` outside 1 to 1440. 1. Load the configuration (error: exit 78). `IMAGE` replaces the configured image: `~/` is the home directory, a relative path starts at the working directory. 2. Image exists: exit 1. 3. Prompt ` New passphrase:  ` and ` Repeat passphrase:  `; no match: exit 1. 4. `Vault.create` with the volume name, `--name` or `Vault`. 5. `Vault.attach`, `restrictMountPoint`; if that fails, detach again and exit 1. 6. Run `/usr/bin/sudo /usr/bin/mdutil -i off <mount>`, adding `-n` after `sudo` when stdin is not a TTY. If it fails, print to stderr `vault: could not turn off Spotlight indexing; run: sudo mdutil -i off "<mount>"` and continue. 7. `Vault.detach` with a 15 s limit. A running agent may adopt the brief mount; that is harmless, as it sees the volume disappear again. 8. When `IMAGE` or `--timeout` was given, write them to `vault.conf` (section 4); if that fails: `vault: the image was created, but <path> could not be written: <message>`, exit 1. | `created <image path>`, then `wrote <vault.conf path>` when the file was written |
+| `vault init [IMAGE] [--mount <path>] [--name <name>] [--timeout <minutes>]` | Runs locally through VaultKit, without the agent. 0. Usage errors (exit 64): `IMAGE` not ending in `.sparsebundle` or containing a line break; an empty `--mount` or one containing a line break; an empty `--name` or one containing `/` or `:`; a `--timeout` outside 1 to 1440. 1. Load the configuration (error: exit 78). `IMAGE` replaces the configured image and `--mount` the configured mount point: `~/` is the home directory, a relative path starts at the working directory. 2. Image exists: exit 1. 3. Prompt ` New passphrase:  ` and ` Repeat passphrase:  `; no match: exit 1. 4. `Vault.create` with the volume name, `--name` or `Vault`. 5. `Vault.attach`, `restrictMountPoint`; if that fails, detach again and exit 1. 6. Run `/usr/bin/sudo /usr/bin/mdutil -i off <mount>`, adding `-n` after `sudo` when stdin is not a TTY. If it fails, print to stderr `vault: could not turn off Spotlight indexing; run: sudo mdutil -i off "<mount>"` and continue. 7. `Vault.detach` with a 15 s limit. A running agent may adopt the brief mount; that is harmless, as it sees the volume disappear again. 8. When `IMAGE`, `--mount` or `--timeout` was given, write them to `vault.conf` as `image`, `mount` and `timeout`, with absolute paths (section 4); if that fails: `vault: the image was created, but <path> could not be written: <message>`, exit 1. | `created <image path>`, then `wrote <vault.conf path>` when the file was written |
 | `vault open [--timeout <minutes>]` | 1. Send `.status`. 2. Open or Closing: send `.extend`. Closed: read the passphrase with prompt ` Passphrase:  ` and send `.open`. Both carry `--timeout` (1 to 1440, else exit 64), which replaces the configured timeout for this session. | The mount point, as the only line |
 | `vault close` | Send `.close`. | Nothing |
 | `vault status` | Send `.status`; print `StatusFormatter.line`. | One status line |
@@ -1349,7 +1349,7 @@ Every row of the adapter table in 5.3, as described there, plus `DiskArbitration
 ### 11.8 VaultCLICore cases
 
 1. Parsing: no arguments prints help to stdout and returns 0; `--help` and `--version` return 0; `vault help`, `vault help <subcommand>` and `vault <subcommand> --help` print the right help to stdout and return 0; an unknown subcommand and an extra argument print to stderr and return 64.
-2. Each command with fakes: every row of 8.2, 8.3 and 8.4. Includes the prompts, mismatching passphrases, `empty`, `tooLong` and `unavailable` input, the `sudo` failure warning, the interactive and non-interactive reader choice, and `setUmask(0o077)` before anything else. For `init`: an absolute, `~/`, relative and `..` image path, `--name` as `-volname`, `--timeout` written into an existing `vault.conf`, no write without `IMAGE` or `--timeout`, a failed write, and every usage error. For `open`: `--timeout` sent with `open`, with `extend` and with the fallback `open`, and invalid values as usage errors.
+2. Each command with fakes: every row of 8.2, 8.3 and 8.4. Includes the prompts, mismatching passphrases, `empty`, `tooLong` and `unavailable` input, the `sudo` failure warning, the interactive and non-interactive reader choice, and `setUmask(0o077)` before anything else. For `init`: an absolute, `~/`, relative and `..` image path, `--mount` as `-mountpoint` with its directory created, all settings written at once, `--name` as `-volname`, `--timeout` written into an existing `vault.conf`, no write without `IMAGE` or `--timeout`, a failed write, and every usage error. For `open`: `--timeout` sent with `open`, with `extend` and with the fallback `open`, and invalid values as usage errors.
 3. `AgentClient`: success, `TransportError`, timeout through the `ManualClock`, a reply with empty `json` (`malformed reply`); the secret copy zeroed.
 4. `CLIContext.live`, built with a fake transport: the stdout and stderr closures write; `setUmask` takes effect and the test restores the umask; the readers are the VaultSystem types.
 5. End to end (system tier): `VaultCLI.run` over `LoopbackTransport` into a real `AgentRequestHandler`, `VaultService` and adapters with a `ThrowawayImage`. Covers `init` with non-interactive stdin, `open` printing exactly the mount point, `status`, `close`.
@@ -1372,7 +1372,7 @@ Every row of the adapter table in 5.3, as described there, plus `DiskArbitration
 14. `open` with a wrong passphrase exits 1, stderr is `vault: wrong passphrase`, nothing is attached.
 15. A config line `timeout = abc`: `status` exits 78 and stderr names `timeout`.
 16. `VAULT_AGENT_SERVICE` set to an unregistered name: `status` exits 69. `vault frobnicate` exits 64. `vault` without arguments exits 0.
-17. With a `vault.conf` holding only a comment and `mount`, `vault init <image> --name Keys --timeout 7` exits 0 and leaves the comment and `mount` in place, followed by `image = <image>` and `timeout = 7`; after `open`, `status` shows `auto-close in 7 min` and `diskutil info` names the volume `Keys`; `open --timeout 3` makes `status` show `auto-close in 3 min`.
+17. With a `vault.conf` holding only a comment, `vault init <image> --mount <tmp>/mnt --name Keys --timeout 7` exits 0 and leaves the comment in place, followed by `image = <image>`, `mount = <tmp>/mnt` and `timeout = 7`; after `open`, `status` shows `auto-close in 7 min` and `diskutil info` names the volume `Keys`; `open --timeout 3` makes `status` show `auto-close in 3 min`.
 
 ### 11.10 Manual checks by the user
 

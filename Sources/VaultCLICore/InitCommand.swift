@@ -8,7 +8,7 @@ struct InitCommand: ParsableCommand, VaultSubcommand {
     static let configuration = CommandConfiguration(
         commandName: "init",
         abstract: "Create the encrypted vault image.",
-        discussion: "IMAGE and --timeout are written to vault.conf, so that vault open and the agent use them. Other lines of vault.conf stay as they are."
+        discussion: "IMAGE, --mount and --timeout are written to vault.conf, so that vault open and the agent use them. Other lines of vault.conf stay as they are."
     )
 
     private static let detachTimeout: Duration = .seconds(15)
@@ -17,7 +17,10 @@ struct InitCommand: ParsableCommand, VaultSubcommand {
     @Argument(help: "The image to create, ending in .sparsebundle. Without it, the image named in vault.conf, else ~/Vault.sparsebundle.")
     var image: String?
 
-    @Option(help: "The volume name, shown in Finder and used for the mount point when vault.conf sets no mount.")
+    @Option(help: "Where to mount the vault, written to vault.conf. Without it, the mount in vault.conf, else macOS chooses /Volumes/<name>.")
+    var mount: String?
+
+    @Option(help: "The volume name, shown in Finder and used for the mount point when no mount is set.")
     var name: String = Vault.defaultVolumeName
 
     @Option(help: "Minutes until the vault closes on its own, from 1 to 1440, written to vault.conf.")
@@ -30,6 +33,14 @@ struct InitCommand: ParsableCommand, VaultSubcommand {
             }
             if image.contains("\n") == true {
                 throw ValidationError("IMAGE must not contain a line break")
+            }
+        }
+        if let mount = self.mount {
+            if mount.isEmpty == true {
+                throw ValidationError("--mount must not be empty")
+            }
+            if mount.contains("\n") == true {
+                throw ValidationError("--mount must not contain a line break")
             }
         }
         if self.name.isEmpty == true {
@@ -60,8 +71,19 @@ struct InitCommand: ParsableCommand, VaultSubcommand {
         catch {
             return CLIReport.configuration(error, context: context)
         }
+        // The settings given on the command line, written to vault.conf once the image exists.
+        var settings: [(key: String, value: String)] = []
         if let image = self.image {
             configuration.imageURL = Self.absoluteURL(image, home: home, currentDirectory: context.currentDirectory)
+            settings.append((key: "image", value: configuration.imageURL.path(percentEncoded: false)))
+        }
+        if let mount = self.mount {
+            let mountPoint = Self.absoluteURL(mount, home: home, currentDirectory: context.currentDirectory)
+            configuration.mountPoint = mountPoint
+            settings.append((key: "mount", value: mountPoint.path(percentEncoded: false)))
+        }
+        if let timeout = self.timeout {
+            settings.append((key: "timeout", value: String(timeout)))
         }
         let detacher = Detacher(arbitrator: context.arbitrator, inspector: context.inspector, clock: context.clock)
         let vault = Vault(configuration: configuration, images: HdiutilDiskImages(runner: context.runner), detacher: detacher, fileSystem: context.fileSystem)
@@ -109,18 +131,11 @@ struct InitCommand: ParsableCommand, VaultSubcommand {
             return CLIReport.failure(AgentFailure(error), context: context)
         }
         context.stdout("created \(imagePath)\n")
-        return self.writeConfiguration(text, imagePath: imagePath, context: context)
+        return Self.writeConfiguration(text, settings: settings, context: context)
     }
 
-    /// Records the image path and the timeout given on the command line in `vault.conf`.
-    private func writeConfiguration(_ text: String, imagePath: String, context: CLIContext) -> Int32 {
-        var settings: [(key: String, value: String)] = []
-        if self.image != nil {
-            settings.append((key: "image", value: imagePath))
-        }
-        if let timeout = self.timeout {
-            settings.append((key: "timeout", value: String(timeout)))
-        }
+    /// Records the settings given on the command line in `vault.conf`.
+    private static func writeConfiguration(_ text: String, settings: [(key: String, value: String)], context: CLIContext) -> Int32 {
         if settings.isEmpty == true {
             return 0
         }

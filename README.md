@@ -40,13 +40,13 @@ vault init
 
 `init` asks for a new passphrase twice and creates `~/Vault.sparsebundle`, a 1 GB sparse bundle encrypted with AES-256, with a volume named `Vault`. It then turns off Spotlight indexing on the new volume with `sudo mdutil`, so it may ask for your macOS password. If that step fails, `init` prints the command to run yourself and carries on. `init` refuses to overwrite an existing image.
 
-`init` can also choose where the image goes, what the volume is called and how long sessions last:
+`init` can also choose where the image goes, where it is mounted, what the volume is called and how long sessions last:
 
 ```sh
-vault init ~/Keys/Work.sparsebundle --name Work --timeout 30
+vault init ~/Keys/Work.sparsebundle --mount ~/Work --name Work --timeout 30
 ```
 
-The image path may be relative to the current directory and must end in `.sparsebundle`. `--name` sets the volume name that Finder shows; without a `mount` setting, macOS mounts the vault at `/Volumes/<name>`. `init` writes the image path and the timeout into `vault.conf`, so `vault open` and the agent use them from then on. It changes only those two lines and keeps the rest of the file.
+The image path must end in `.sparsebundle`. Both paths may be relative to the current directory. `--mount` sets the mount point; vault creates the directory if needed. `--name` sets the volume name that Finder shows; without a mount point, macOS mounts the vault at `/Volumes/<name>`. `init` writes the image path, the mount point and the timeout into `vault.conf`, so `vault open` and the agent use them from then on. It changes only the lines for the options you gave and keeps the rest of the file.
 
 Open the vault and change into it:
 
@@ -108,7 +108,7 @@ When stdin is not a terminal, `vault` reads the passphrase as one line from stdi
 
 ## Configuration
 
-Settings live in `~/.config/vault/vault.conf`. The file is optional; without it every setting has its default. The `VAULT_CONFIG` environment variable points vault at another file. Only `vault init` writes it, and only the `image` and `timeout` lines you gave it on the command line.
+Settings live in `~/.config/vault/vault.conf`. The file is optional; without it every setting has its default. The `VAULT_CONFIG` environment variable points vault at another file. Only `vault init` writes it, and only the `image`, `mount` and `timeout` lines for what you gave it on the command line.
 
 ```
 # ~/.config/vault/vault.conf

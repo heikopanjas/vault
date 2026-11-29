@@ -20,14 +20,15 @@ import VaultKit
 
     @Test func initWritesTheConfigurationAndOpenTakesATimeout() async throws {
         try await Harness.with { harness in
-            // Only a comment and the mount point, so init has to add the image and the timeout itself.
+            // Only a comment, so init has to add the image, the mount point and the timeout itself.
             let mount = harness.mountPoint.path(percentEncoded: false)
             let image = harness.imageURL.path(percentEncoded: false)
-            try Data("# written by the test\nmount = \(mount)\n".utf8).write(to: harness.configurationURL)
-            let created = try await harness.run(["init", image, "--name", "Keys", "--timeout", "7"], stdin: "test-passphrase\ntest-passphrase\n")
+            try Data("# written by the test\n".utf8).write(to: harness.configurationURL)
+            let arguments = ["init", image, "--mount", mount, "--name", "Keys", "--timeout", "7"]
+            let created = try await harness.run(arguments, stdin: "test-passphrase\ntest-passphrase\n")
             #expect(created.status == 0)
             let text = try String(contentsOf: harness.configurationURL, encoding: .utf8)
-            #expect(text == "# written by the test\nmount = \(mount)\nimage = \(image)\ntimeout = 7\n")
+            #expect(text == "# written by the test\nimage = \(image)\nmount = \(mount)\ntimeout = 7\n")
             #expect(try await harness.run(["open"], stdin: "test-passphrase\n").status == 0)
             #expect(try await harness.run(["status"]).stdout.contains("auto-close in 7 min") == true)
             let volumeDisk = try #require(try await harness.attachedImage()?.volumeDisk)
