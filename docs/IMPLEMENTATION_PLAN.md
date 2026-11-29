@@ -64,12 +64,12 @@ Before writing Swift code, load the `swift-coding-conventions` and `swift-concur
 - [x] `Tests/VaultKitTests/VaultConfigurationTests.swift` and `ConfigurationErrorTests.swift`: every case in 11.5.1 and 11.5.2, including `timeout` values `0`, `-5`, `abc`, `1.5`, `1441`
 - [x] Exit check
 
-### Step 3: Passphrase and errors (spec 5.2, 11.5 case 11)
+### Step 3: Passphrase and errors (spec 5.2, 11.5 case 11) — done 2026-11-29
 
-- [ ] `Sources/VaultKit/Passphrase.swift`: `~Copyable` struct, a buffer from `UnsafeMutableRawBufferPointer.allocate`, both `init(consumingZeroing:)` initializers zeroing their source, `count`, `withBytes`, constant-time `matches`, and a `deinit` that runs `memset_s` and frees. Not `Sendable`, `Codable` or `CustomStringConvertible`
-- [ ] `Sources/VaultKit/VaultError.swift` and `Sources/VaultKit/HoldingProcess.swift`
-- [ ] Tests: both initializers zero their source; `count`; `withBytes`; `matches` for equal bytes, different bytes and different lengths
-- [ ] Exit check
+- [x] `Sources/VaultKit/Passphrase.swift`: `~Copyable` struct, a buffer from `UnsafeMutableRawBufferPointer.allocate`, both `init(consumingZeroing:)` initializers zeroing their source, `count`, `withBytes`, constant-time `matches`, and a `deinit` that runs `memset_s` and frees. Not `Sendable`, `Codable` or `CustomStringConvertible`
+- [x] `Sources/VaultKit/VaultError.swift` and `Sources/VaultKit/HoldingProcess.swift`
+- [x] Tests: both initializers zero their source; `count`; `withBytes`; `matches` for equal bytes, different bytes and different lengths
+- [x] Exit check
 
 ### Step 4: Ports and fakes (spec 5.1, 11.3)
 

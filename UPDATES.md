@@ -4,6 +4,14 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.3.0, step 3 passphrase and errors 16:13)
+
+- added Passphrase: noncopyable, copies into a private buffer and zeroes its source, constant-time matches, wiped with memset_s on deinit
+- added VaultError and HoldingProcess
+- 10 new tests cover spec 11.5 case 11 plus the HoldingProcess JSON round trip; VaultKit stays at 100% coverage
+- rationale: plan step 3
+- version bump: 0.2.0 to 0.3.0 (MINOR - new public API Passphrase, VaultError, HoldingProcess)
+
 ### 2026-11-29 (v0.2.0, automatic commits 16:12)
 
 - agents now commit each completed step and other finished changes without asking, and continue with the next step; pushing still needs a request
