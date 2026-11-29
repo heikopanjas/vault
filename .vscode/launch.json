@@ -1,0 +1,24 @@
+{
+   "configurations": [
+      {
+         "type": "swift",
+         "request": "launch",
+         "args": [],
+         "cwd": "${workspaceFolder:vault}",
+         "name": "Debug vault",
+         "target": "vault",
+         "configuration": "debug",
+         "preLaunchTask": "swift: Build Debug vault"
+      },
+      {
+         "type": "swift",
+         "request": "launch",
+         "args": [],
+         "cwd": "${workspaceFolder:vault}",
+         "name": "Release vault",
+         "target": "vault",
+         "configuration": "release",
+         "preLaunchTask": "swift: Build Release vault"
+      }
+   ]
+}
