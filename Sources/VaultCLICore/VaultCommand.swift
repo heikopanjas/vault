@@ -10,4 +10,7 @@ struct VaultCommand: ParsableCommand {
         version: VaultKitInfo.version,
         subcommands: [InitCommand.self, OpenCommand.self, CloseCommand.self, StatusCommand.self]
     )
+
+    /// Does nothing; `VaultCLI` prints the help when `vault` runs without a subcommand.
+    mutating func run() throws -> Void {}
 }

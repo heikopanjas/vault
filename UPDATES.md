@@ -4,6 +4,14 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.14.2, subcommand help fix 18:57)
+
+- fixed: vault help init, vault init --help and the other subcommand help requests printed the root help; parseAsRoot returns ArgumentParser's built-in help command for them, which VaultCLI treated like the root command
+- VaultCLI now calls run() on any parse result that is not a vault subcommand and reports what it throws like a parse error; the root command's run() is empty, so vault without arguments still prints the overview
+- six new parsing tests; spec 5.5, 11.8 case 1 and the README describe subcommand help
+- found by the user while using the CLI
+- version bump: 0.14.1 to 0.14.2 (PATCH - bug fix)
+
 ### 2026-11-29 (v0.14.1, acceptance checks 18:51)
 
 - ran the automated acceptance criteria of spec 13 fresh: full test run with the gate at 100%, release build without warnings, clean lint, no leftover images, directories or test agents, all three forbidden-pattern greps empty, and the four exempt files identical to the spec listings

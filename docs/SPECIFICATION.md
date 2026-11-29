@@ -599,7 +599,7 @@ public struct AgentClient: Sendable {
 ```swift
 ```
 
-`VaultCLI.run` parses with `VaultCommand.parseAsRoot(arguments)` and never calls ArgumentParser's `main()` or `exit`. A parse error or help request is printed with `VaultCommand.fullMessage(for:)`: to stdout for exit code 0, to stderr otherwise. The exit code comes from `VaultCommand.exitCode(for:)`. Each subcommand conforms to an internal `VaultSubcommand` protocol with `execute(in: CLIContext) async -> Int32`. A parse result that is the root command itself (no arguments) prints the help text and returns 0. `AgentClient` races each exchange against `clock.sleep` for the timeout and zeroes its copy of the secret after the exchange. A busy failure lists one holder per line as two spaces, the PID, one space and the name. A reply that does not fit the request (for example `closed` to `status`) is reported as `vault: internal error: unexpected reply …`, exit 1.
+`VaultCLI.run` parses with `VaultCommand.parseAsRoot(arguments)` and never calls ArgumentParser's `main()` or `exit`. A parse error or help request is printed with `VaultCommand.fullMessage(for:)`: to stdout for exit code 0, to stderr otherwise. The exit code comes from `VaultCommand.exitCode(for:)`. Each subcommand conforms to an internal `VaultSubcommand` protocol with `execute(in: CLIContext) async -> Int32`. A parse result that is not a `VaultSubcommand` is either the root command (no arguments) or ArgumentParser's built-in help command, which `parseAsRoot` returns for `vault help <subcommand>` and `vault <subcommand> --help`. `VaultCLI.run` calls its `run()`: the help command reports the subcommand's help as a clean exit, printed like a parse result to stdout with exit 0; the root command's `run()` does nothing, after which the root help text is printed and 0 returned. `AgentClient` races each exchange against `clock.sleep` for the timeout and zeroes its copy of the secret after the exchange. A busy failure lists one holder per line as two spaces, the PID, one space and the name. A reply that does not fit the request (for example `closed` to `status`) is reported as `vault: internal error: unexpected reply …`, exit 1.
 
 ### 5.6 Exempt executables
 
@@ -715,7 +715,7 @@ The timeout, error messages and exit codes for an unreachable agent all live in 
 XPC carries exactly one type, `AgentPacket`, in both directions. All encoding, decoding and versioning happens in VaultKit's `AgentWire`, so it is measured; the XPC adapters only move packets. The passphrase never goes into JSON: it travels as raw bytes in `secret`, so no base64 `String` of it ever exists.
 
 ```swift
-public enum VaultKitInfo { public static let version = "0.14.1" }   // the project version, kept current
+public enum VaultKitInfo { public static let version = "0.14.2" }   // the project version, kept current
 
 public enum AgentProtocol {
     public static let version = 1
@@ -1338,7 +1338,7 @@ Every row of the adapter table in 5.3, as described there, plus `DiskArbitration
 
 ### 11.8 VaultCLICore cases
 
-1. Parsing: no arguments prints help to stdout and returns 0; `--help` and `--version` return 0; an unknown subcommand and an extra argument print to stderr and return 64.
+1. Parsing: no arguments prints help to stdout and returns 0; `--help` and `--version` return 0; `vault help`, `vault help <subcommand>` and `vault <subcommand> --help` print the right help to stdout and return 0; an unknown subcommand and an extra argument print to stderr and return 64.
 2. Each command with fakes: every row of 8.2, 8.3 and 8.4. Includes the prompts, mismatching passphrases, `empty`, `tooLong` and `unavailable` input, the `sudo` failure warning, the interactive and non-interactive reader choice, and `setUmask(0o077)` before anything else.
 3. `AgentClient`: success, `TransportError`, timeout through the `ManualClock`, a reply with empty `json` (`malformed reply`); the secret copy zeroed.
 4. `CLIContext.live`, built with a fake transport: the stdout and stderr closures write; `setUmask` takes effect and the test restores the umask; the readers are the VaultSystem types.

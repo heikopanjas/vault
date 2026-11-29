@@ -78,7 +78,7 @@ open at /Volumes/Vault — closing, in use by Terminal (812), ssh (901)
 open at /Volumes/Vault — closing, retrying
 ```
 
-`vault --help` lists the commands and `vault --version` prints the version.
+`vault --help` lists the commands, `vault help init` or `vault init --help` explains one, and `vault --version` prints the version.
 
 When stdin is not a terminal, `vault` reads the passphrase as one line from stdin, so scripts can pipe it in. Keep it out of your shell history if you do.
 
