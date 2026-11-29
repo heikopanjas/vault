@@ -1,6 +1,6 @@
 # Project Instructions for AI Coding Agents
 
-**Last updated:** 2026-11-29 17:06 CET
+**Last updated:** 2026-11-29 17:36 CET
 
 <!-- {preamble} -->
 
@@ -110,6 +110,7 @@ When initializing a session or analyzing the workspace, refer to instruction fil
 - `Passphrase` is `~Copyable`: never use `Passphrase?`. An operation with an optional passphrase is two methods, one without and one with `passphrase: borrowing Passphrase` (spec 5.2)
 - The exempt XPC files use `@preconcurrency import XPC`, because `XPCReceivedMessage` is not `Sendable` in the SDK (spec 5.6)
 - `./build.sh test` reads every `*.xctest` bundle under the debug bin path; SwiftPM builds one bundle per test target
+- Tests that switch a fake's behavior while an operation is in flight must switch it before releasing the operation (for example before advancing the `ManualClock`); otherwise a queued operation can pick up the old behavior and hang the test
 - `./build.sh test` builds with atomic coverage counters; without them, parallel tests lose counter increments and the gate fails on covered code. Never run the gate on a build without them
 - Every own target sets `.treatAllWarnings(as: .error)` and `.enableUpcomingFeature("NonisolatedNonsendingByDefault")`
 - Measured targets contain no `@unchecked Sendable`, `nonisolated(unsafe)`, `fatalError`, `preconditionFailure`, `assertionFailure`, `try!`, `#if`, or `default:` in a switch over an own enum

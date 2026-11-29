@@ -142,20 +142,20 @@ Each adapter gets its system test exactly as in the 5.3 table, followed by a gat
 
 ## Phase 5 — Agent core
 
-### Step 10: VaultService state machine (spec 7, 11.7 case 1)
+### Step 10: VaultService state machine (spec 7, 11.7 case 1) — done 2026-11-29
 
-- [ ] `Sources/VaultAgentCore/VaultService.swift`: an actor that owns the last valid configuration, the session (attached image, its configuration, the `AutoClosePolicy`) and the timer task
-  - [ ] re-reads the configuration on each request; an invalid file gives `invalidConfiguration` and changes nothing
-  - [ ] `handle(_:secret:)`: builds the `Passphrase` from `secret` first, then zeroes it
-  - [ ] every row of the 7.3 table, including "closing on busy", timeout treated as busy, other detach errors logged and treated as busy
-  - [ ] one notification per session; the sleep budget of 20 s with `ack.allow()` on every path
-  - [ ] the timer `Task` rescheduled after every transition from `policy.nextAction`
-  - [ ] `adoptIfMounted()` (mounted, attached-but-unmounted, non-matching, no image) and adoption on `diskMounted`
-  - [ ] `closed (external)` on a disappearance that the agent's own detach did not cause
-  - [ ] `stop()`: one detach with a 15 s limit, logged
-  - [ ] logging as in 7.7
-- [ ] Tests: every 7.3 row with fakes and `ManualClock`, plus the extra cases listed in 11.7.1
-- [ ] Exit check
+- [x] `Sources/VaultAgentCore/VaultService.swift`: an actor that owns the last valid configuration, the session (attached image, its configuration, the `AutoClosePolicy`) and the timer task
+  - [x] re-reads the configuration on each request; an invalid file gives `invalidConfiguration` and changes nothing
+  - [x] `handle(_:secret:)`: builds the `Passphrase` from `secret` first, then zeroes it
+  - [x] every row of the 7.3 table, including "closing on busy", timeout treated as busy, other detach errors logged and treated as busy
+  - [x] one notification per session; the sleep budget of 20 s with `ack.allow()` on every path
+  - [x] the timer `Task` rescheduled after every transition from `policy.nextAction`
+  - [x] `adoptIfMounted()` (mounted, attached-but-unmounted, non-matching, no image) and adoption on `diskMounted`
+  - [x] `closed (external)` on a disappearance that the agent's own detach did not cause
+  - [x] `stop()`: one detach with a 15 s limit, logged
+  - [x] logging as in 7.7
+- [x] Tests: every 7.3 row with fakes and `ManualClock`, plus the extra cases listed in 11.7.1
+- [x] Exit check
 
 ### Step 11: Request handler and runtime (spec 5.4, 6, 7.1, 11.7 cases 2–5)
 

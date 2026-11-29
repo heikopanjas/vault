@@ -20,7 +20,7 @@ public struct AutoClosePolicy: Sendable, Equatable {
     }
 
     /// The longest single wait, so a changed wall clock is noticed within this time.
-    private static let maximumWait: Duration = .seconds(30)
+    public static let maximumWait: Duration = .seconds(30)
 
     public private(set) var deadline: Date?
     public private(set) var retryAt: Date?
@@ -34,12 +34,15 @@ public struct AutoClosePolicy: Sendable, Equatable {
         self.hasNotified = false
     }
 
-    /// Begins a fresh session, on open, adopt and extend.
-    public mutating func start(now: Date, timeout: Duration) -> Void {
-        self.deadline = now.adding(timeout)
+    /// Begins a fresh session, on open, adopt and extend, and returns its deadline.
+    @discardableResult
+    public mutating func start(now: Date, timeout: Duration) -> Date {
+        let deadline = now.adding(timeout)
+        self.deadline = deadline
         self.retryAt = nil
         self.holders = []
         self.hasNotified = false
+        return deadline
     }
 
     public func nextAction(now: Date) -> Action {

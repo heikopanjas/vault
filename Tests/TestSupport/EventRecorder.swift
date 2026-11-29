@@ -2,7 +2,9 @@ import Foundation
 import os
 
 /// Thrown when expected events did not arrive in time.
-public struct EventTimeout: Error, Equatable {}
+public struct EventTimeout: Error, Equatable {
+    public init() {}
+}
 
 /// Reads a stream once, in the background, and keeps every element so a test can wait for the ones it expects.
 ///

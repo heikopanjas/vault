@@ -4,6 +4,17 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.10.0, step 10 vault service 17:36)
+
+- added the VaultService actor and ServiceEvent: every row of the spec 7.3 state machine, adoption, the sleep budget, one notification per session and logging as in 7.7
+- every operation runs through one serial chain of tasks inside the actor, so actor reentrancy cannot interleave two vault operations; recorded in spec 5.4
+- the timer wakes at retryAt or the deadline, at most 30 s ahead, and the policy decides when it fires, which keeps every region reachable
+- VaultKit: AutoClosePolicy.start returns the deadline, maximumWait, Date.adding and HoldingProcess.listing are public, and Data.zeroBytes wipes secrets
+- 46 tests cover spec 11.7 case 1; a flaky hang in one test was traced with process samples to a fake whose behavior was switched after a queued operation could already use it, now fixed and recorded as a testing rule in AGENTS.md
+- 20 repeated runs without failures; VaultAgentCore at 100% coverage
+- rationale: plan step 10
+- version bump: 0.9.0 to 0.10.0 (MINOR - new public VaultService API)
+
 ### 2026-11-29 (v0.9.0, step 9 power events 17:06)
 
 - added SystemPowerEvents with PowerChangeAcknowledgement: can-sleep is allowed at once, will-sleep is delivered with an acknowledgement that allows the sleep only once, and a fallback allows it on its own after 20 s

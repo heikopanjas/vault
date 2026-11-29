@@ -457,7 +457,9 @@ public struct AutoClosePolicy: Sendable, Equatable {
     public private(set) var holders: [HoldingProcess]
     public private(set) var hasNotified: Bool
     public init()
-    public mutating func start(now: Date, timeout: Duration)   // open, adopt and extend
+    public static let maximumWait: Duration                     // 30 s
+    @discardableResult
+    public mutating func start(now: Date, timeout: Duration) -> Date   // open, adopt and extend; returns the deadline
     public func nextAction(now: Date) -> Action
     public mutating func busy(now: Date, holders: [HoldingProcess], retryInterval: Duration) -> Bool
     public mutating func end()
@@ -552,7 +554,11 @@ public struct AgentRuntime: Sendable {
 }
 ```
 
-`VaultService` owns its auto-close timer as a `Task` that awaits `clock.sleep(until:)` and then evaluates the policy. Rescheduling cancels the previous task. With a manual clock from `TestSupport`, every row of the state machine in 7.3 runs in microseconds.
+`VaultService` owns its auto-close timer as a `Task` that awaits `clock.sleep(until:)` and then evaluates the policy. The timer wakes at `retryAt ?? deadline`, at most `AutoClosePolicy.maximumWait` from now; when it fires, `policy.nextAction` decides between detaching and waiting again. Rescheduling cancels the previous task.
+
+Actor reentrancy would let operations interleave at their suspension points, so every request, event, adoption and stop runs through one serial chain of tasks inside the actor: an operation starts only when the previous one has finished. Because of that, a disappearance caused by the agent's own detach is processed after the session has ended and needs no special case. A `will sleep` budget is measured from the moment the event arrives, so time spent waiting behind another operation counts against it.
+
+VaultKit helpers the cores use: `Date.adding(_: Duration) -> Date`, `HoldingProcess.listing(_:) -> String` (`Terminal (812), ssh (901)`), and `Data.zeroBytes()`, which every holder of a `secret` calls on its copy. With a manual clock from `TestSupport`, every row of the state machine in 7.3 runs in microseconds.
 
 ### 5.5 VaultCLICore
 
@@ -693,7 +699,7 @@ The timeout, error messages and exit codes for an unreachable agent all live in 
 XPC carries exactly one type, `AgentPacket`, in both directions. All encoding, decoding and versioning happens in VaultKit's `AgentWire`, so it is measured; the XPC adapters only move packets. The passphrase never goes into JSON: it travels as raw bytes in `secret`, so no base64 `String` of it ever exists.
 
 ```swift
-public enum VaultKitInfo { public static let version = "0.9.0" }   // the project version, kept current
+public enum VaultKitInfo { public static let version = "0.10.0" }   // the project version, kept current
 
 public enum AgentProtocol {
     public static let version = 1
