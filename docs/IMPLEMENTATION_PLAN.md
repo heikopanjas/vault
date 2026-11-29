@@ -71,11 +71,12 @@ Before writing Swift code, load the `swift-coding-conventions` and `swift-concur
 - [x] Tests: both initializers zero their source; `count`; `withBytes`; `matches` for equal bytes, different bytes and different lengths
 - [x] Exit check
 
-### Step 4: Ports and fakes (spec 5.1, 11.3)
+### Step 4: Ports and fakes (spec 5.1, 11.3) — done 2026-11-29
 
-- [ ] `Sources/VaultKit/Ports/`: one file per protocol and type of 5.1 (`ProcessRunning` with its two `run` methods, without and with `passphrase: borrowing Passphrase`, `ProcessResult`, `ProcessLaunchError`, `DiskArbitrating`, `DiskOperationResult`, `DiskEvent`, `ProcessInspecting`, `PowerAcknowledging`, `PowerEvent`, `PowerEventSource`, `EventSource`, `WallClock`, `FileSystem`, `PassphraseReading`, `PassphraseInputError`, `VaultLogging`, `AgentTransport`, `TransportError`)
-- [ ] `Tests/TestSupport/` fakes: `FakeProcessRunner` (scripted results, recorded calls, records the passphrase bytes it receives), `FakeDiskArbitration` (scripted results, injectable events, optional hang), `FakeProcessInspector`, `FakePowerEvents` with a recording acknowledgement, `FakeEventSource`, `ManualClock` (advance and wake sleepers, honor cancellation), `FakePassphraseReader`, `RecordingLog`
-- [ ] Exit check. TestSupport is not measured, but every fake must be usable from the next steps
+- [x] `Sources/VaultKit/Ports/`: one file per protocol and type of 5.1 (`ProcessRunning` with its two `run` methods, without and with `passphrase: borrowing Passphrase`, `ProcessResult`, `ProcessLaunchError`, `DiskArbitrating`, `DiskOperationResult`, `DiskEvent`, `ProcessInspecting`, `PowerAcknowledging`, `PowerEvent`, `PowerEventSource`, `EventSource`, `WallClock`, `FileSystem`, `PassphraseReading`, `PassphraseInputError`, `VaultLogging`). `AgentTransport` and `TransportError` move to step 8, because the transport exchanges `AgentPacket` values from the wire protocol
+- [x] `Tests/TestSupport/` fakes: `FakeProcessRunner` (scripted results, recorded calls, records the passphrase bytes it receives), `FakeDiskArbitration` (scripted results, injectable events, optional hang), `FakeProcessInspector`, `FakePowerEvents` with a recording acknowledgement, `FakeEventSource`, `ManualClock` (advance and wake sleepers, honor cancellation), `FakePassphraseReader`, `RecordingLog`
+- [x] `ManualClockTests` and `ProcessResultTests` in VaultKitTests; the clock drives every later timer test, so its own behavior is tested (20 repeated runs, no flakes)
+- [x] Exit check. TestSupport is not measured, but every fake must be usable from the next steps
 
 ---
 
@@ -109,6 +110,7 @@ Before writing Swift code, load the `swift-coding-conventions` and `swift-concur
 
 - [ ] `Sources/VaultKit/Wire/`, one file per type: `VaultKitInfo.version = "0.1.0"` (the single project version; bump it from here on with every code change), `AgentProtocol` (version 1, `serviceName(environment:)`), `AgentPacket`, `AgentVersionProbe`, `AgentEnvelope`, `AgentRequest`, `VaultSession`, `VaultStatus`, `AgentReply`, `AgentFailure`, `JSONCoding`, `FoundationJSONCoding` (sorted keys, dates as seconds since 1970), `AgentWire` (probe the version first, then the envelope; `malformed request` on any decode failure)
 - [ ] `VaultError` to `AgentFailure` mapping (`io` becomes `internalError`); decide where it lives (VaultKit, so it is measured here)
+- [ ] `Ports/AgentTransport.swift` and `Ports/TransportError.swift` (moved here from step 4)
 - [ ] `Tests/TestSupport/FailingJSONCoding`
 - [ ] Tests: every request and reply round-trips; version 2 gives `versionMismatch(agent: 1)`; garbage JSON; each encode and decode failure path; `serviceName` when the variable is missing, empty or set
 - [ ] Exit check

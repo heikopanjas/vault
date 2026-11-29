@@ -4,6 +4,15 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.4.0, step 4 ports and fakes 16:16)
+
+- added every port of spec 5.1 to Sources/VaultKit/Ports, one file per type, with ProcessRunning split into a method without and one with a passphrase
+- AgentTransport and TransportError move to step 8, since the transport exchanges AgentPacket values from the wire protocol
+- added the TestSupport fakes: FakeProcessRunner, FakeDiskArbitration with a cancellable hang, FakeProcessInspector, FakePowerEvents, RecordingPowerAcknowledgement, FakeEventSource, ManualClock, FakePassphraseReader and RecordingLog
+- ManualClock has its own tests, since every later timer test depends on it
+- rationale: plan step 4
+- version bump: 0.3.0 to 0.4.0 (MINOR - new public port protocols)
+
 ### 2026-11-29 (v0.3.0, step 3 passphrase and errors 16:13)
 
 - added Passphrase: noncopyable, copies into a private buffer and zeroes its source, constant-time matches, wiped with memset_s on deinit
