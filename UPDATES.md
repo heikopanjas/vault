@@ -4,6 +4,15 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.5.0, step 5 disk images 16:20)
+
+- added AttachedImage, the DiskImages protocol and HdiutilDiskImages with the exact hdiutil argument lists and result mapping
+- captured attach and info plists from a throwaway image as test fixtures, with user paths removed
+- spec fixes from the real output: the whole disk is the lowest-numbered disk without a slice suffix, not the first system entity, since attach lists a slice first and every encrypted APFS image has a second whole disk for its container; decodeAttach takes the image path, which the attach plist does not contain; images still attaching are left out of decodeInfo; an empty stderr gives the message exited with status n
+- 21 new tests cover spec 11.5 cases 3 and 4; VaultKit stays at 100% coverage
+- rationale: plan step 5
+- version bump: 0.4.0 to 0.5.0 (MINOR - new public API AttachedImage, DiskImages, HdiutilDiskImages)
+
 ### 2026-11-29 (v0.4.0, step 4 ports and fakes 16:16)
 
 - added every port of spec 5.1 to Sources/VaultKit/Ports, one file per type, with ProcessRunning split into a method without and one with a passphrase

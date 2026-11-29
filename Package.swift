@@ -35,7 +35,7 @@ let package = Package(
         .executableTarget(name: "vault-agent", dependencies: ["VaultAgentCore"], path: "Sources/vault-agent", swiftSettings: ownTargetSettings),
         .executableTarget(name: "vault", dependencies: ["VaultCLICore"], swiftSettings: ownTargetSettings),
         .target(name: "TestSupport", dependencies: ["VaultKit", "VaultSystem", "VaultAgentCore"], path: "Tests/TestSupport", swiftSettings: ownTargetSettings),
-        .testTarget(name: "VaultKitTests", dependencies: ["VaultKit", "TestSupport"], swiftSettings: ownTargetSettings),
+        .testTarget(name: "VaultKitTests", dependencies: ["VaultKit", "TestSupport"], resources: [.copy("Fixtures")], swiftSettings: ownTargetSettings),
         .testTarget(name: "VaultSystemTests", dependencies: ["VaultSystem", "TestSupport"], swiftSettings: ownTargetSettings),
         .testTarget(name: "VaultAgentCoreTests", dependencies: ["VaultAgentCore", "TestSupport"], swiftSettings: ownTargetSettings),
         .testTarget(name: "VaultCLICoreTests", dependencies: ["VaultCLICore", "VaultAgentCore", "TestSupport"], swiftSettings: ownTargetSettings),

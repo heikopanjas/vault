@@ -10,6 +10,13 @@ public final class FakeProcessRunner: ProcessRunning {
         public let arguments: [String]
         public let passphrase: [UInt8]?
         public let timeout: Duration
+
+        public init(executable: URL, arguments: [String], passphrase: [UInt8]?, timeout: Duration) {
+            self.executable = executable
+            self.arguments = arguments
+            self.passphrase = passphrase
+            self.timeout = timeout
+        }
     }
 
     private struct State: Sendable {

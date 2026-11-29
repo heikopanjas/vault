@@ -82,13 +82,13 @@ Before writing Swift code, load the `swift-coding-conventions` and `swift-concur
 
 ## Phase 3 — VaultKit logic
 
-### Step 5: Disk images over hdiutil (spec 5.2, 11.5 cases 3–4)
+### Step 5: Disk images over hdiutil (spec 5.2, 11.5 cases 3–4) — done 2026-11-29
 
-- [ ] Capture `hdiutil attach -plist` and `hdiutil info -plist` fixtures once from a throwaway image under `/tmp`, remove user names, and store them under `Tests/VaultKitTests/Fixtures/` (add them as test resources). Also make an attached-but-unmounted fixture and malformed ones
-- [ ] `Sources/VaultKit/AttachedImage.swift`: `AttachedImage`, `decodeInfo`, `decodeAttach` (whole disk = first system entity, volume disk = the entity with a mount point, `/dev/` stripped). Undecodable input becomes `hdiutilFailed(status: 0, message: "unreadable plist")`
-- [ ] `Sources/VaultKit/DiskImages.swift` (protocol) and `Sources/VaultKit/HdiutilDiskImages.swift` with the exact argument lists for create, attach (with and without `-mountpoint`) and info; 60 s timeout; result mapping (exit 0, `authentication error` gives `wrongPassphrase`, other failures give `hdiutilFailed` with the first non-empty stderr line); `launchFailed` becomes `io`, `timedOut` becomes `timedOut`
-- [ ] Tests: 11.5.3 and 11.5.4, including that the passphrase reaches the runner
-- [ ] Exit check
+- [x] Capture `hdiutil attach -plist` and `hdiutil info -plist` fixtures once from a throwaway image under `/tmp`, remove user names, and store them under `Tests/VaultKitTests/Fixtures/` (add them as test resources). Also make an attached-but-unmounted fixture and malformed ones
+- [x] `Sources/VaultKit/AttachedImage.swift`: `AttachedImage`, `decodeInfo`, `decodeAttach` (whole disk = first system entity, volume disk = the entity with a mount point, `/dev/` stripped). Undecodable input becomes `hdiutilFailed(status: 0, message: "unreadable plist")`
+- [x] `Sources/VaultKit/DiskImages.swift` (protocol) and `Sources/VaultKit/HdiutilDiskImages.swift` with the exact argument lists for create, attach (with and without `-mountpoint`) and info; 60 s timeout; result mapping (exit 0, `authentication error` gives `wrongPassphrase`, other failures give `hdiutilFailed` with the first non-empty stderr line); `launchFailed` becomes `io`, `timedOut` becomes `timedOut`
+- [x] Tests: 11.5.3 and 11.5.4, including that the passphrase reaches the runner
+- [x] Exit check
 
 ### Step 6: Detacher and Vault facade (spec 5.2, 11.5 cases 5–6)
 

@@ -367,18 +367,18 @@ public enum VaultError: Error, Sendable, Equatable {
     case wrongPassphrase
     case busy([HoldingProcess])
     case timedOut
-    case hdiutilFailed(status: Int32, message: String)   // message = first non-empty stderr line
+    case hdiutilFailed(status: Int32, message: String)   // first non-empty stderr line, else "exited with status <n>"
     case diskArbitration(status: Int32)
     case io(String)
 }
 
 public struct AttachedImage: Sendable, Equatable {
-    public let imagePath: URL      // resolved with FileSystem.resolvingSymlinks
-    public let wholeDisk: String   // BSD name of the first system-entity, e.g. "disk4"
+    public let imagePath: URL      // as hdiutil reports it; Vault resolves symlinks when matching
+    public let wholeDisk: String   // lowest-numbered entity without a slice suffix, e.g. "disk4"
     public let volumeDisk: String? // BSD name of the entity that has a mount-point
     public let mountPoint: URL?    // nil when attached but not mounted
     public static func decodeInfo(_ plist: Data) throws(VaultError) -> [AttachedImage]
-    public static func decodeAttach(_ plist: Data) throws(VaultError) -> AttachedImage
+    public static func decodeAttach(_ plist: Data, imagePath: URL) throws(VaultError) -> AttachedImage
 }
 
 public protocol DiskImages: Sendable {
@@ -396,10 +396,12 @@ public struct HdiutilDiskImages: DiskImages {
 | Operation | Arguments | Result mapping |
 | --- | --- | --- |
 | create | `create -type SPARSEBUNDLE -fs APFS -encryption AES-256 -size 1g -volname Vault -stdinpass -quiet <image>` | Exit 0: success. Otherwise `hdiutilFailed` |
-| attach | `attach -plist -owners on -stdinpass [-mountpoint <mount>] <image>` | Exit 0: `decodeAttach(stdout)`. stderr containing `authentication error` (case-insensitive): `wrongPassphrase`. Otherwise `hdiutilFailed` |
-| info | `info -plist` | Exit 0: `decodeInfo(stdout)`: `images[]` → `image-path`, `system-entities[]` → `dev-entry`, optional `mount-point`. BSD name = `dev-entry` without `/dev/`. Otherwise `hdiutilFailed` |
+| attach | `attach -plist -owners on -stdinpass [-mountpoint <mount>] <image>` | Exit 0: `decodeAttach(stdout, imagePath: <image>)`, since the attach plist names no image path. stderr containing `authentication error` (case-insensitive): `wrongPassphrase`. Otherwise `hdiutilFailed` |
+| info | `info -plist` | Exit 0: `decodeInfo(stdout)`: `images[]` → `image-path`, `system-entities[]` → `dev-entry`, optional `mount-point`. BSD name = `dev-entry` without `/dev/`. Images without a whole disk (still attaching) are left out. Otherwise `hdiutilFailed` |
 
-Undecodable plist output becomes `hdiutilFailed(status: 0, message: "unreadable plist")`.
+Undecodable plist output, and an attach plist without a whole disk, become `hdiutilFailed(status: 0, message: "unreadable plist")`.
+
+**Whole disk.** `hdiutil` lists two whole disks per encrypted APFS image: the image's own device and the APFS container synthesized on top of it, for example `disk8` and `disk9`. Ejecting the image's device ejects both. The order of `system-entities` differs between `attach` (a slice first) and `info` (the device first), but the image's device is always created first, so `wholeDisk` is the lowest-numbered entity named `disk<n>` without a slice suffix. `volumeDisk` is the entity with a `mount-point`, normally the container's slice such as `disk9s1`.
 
 **Detacher.**
 
@@ -1277,7 +1279,7 @@ The cases in 11.5–11.8 are the minimum. The gate decides completeness: whateve
 
 1. Configuration: missing file gives defaults; every key parses; comments, blank lines and whitespace are handled; `~/` expands; errors carry the right line number for unknown key, duplicate key, missing `=`, empty value, relative path, `image` without `.sparsebundle`, `timeout` values `0`, `-5`, `abc`, `1.5`, `1441`. With `allowTestKeys: false` the `test_` keys are unknown; with `true` they override. An unreadable file and a non-UTF-8 file give file-level errors.
 2. `ConfigurationError.description` renders `vault.conf line <n>: <message>` and `vault.conf: <message>`.
-3. `AttachedImage`: `decodeInfo` and `decodeAttach` on fixtures captured once from real `hdiutil` output (user names removed) give the right whole disk, volume disk and mount point; an attached-but-unmounted entry has `nil`s; malformed plists give `hdiutilFailed`.
+3. `AttachedImage`: `decodeInfo` and `decodeAttach` on fixtures captured once from real `hdiutil` output (user names removed) give the right whole disk, volume disk and mount point; an attached-but-unmounted entry has `nil`s; an image without a whole disk is left out of `decodeInfo`; malformed plists and an attach plist without a whole disk give `hdiutilFailed`.
 4. `HdiutilDiskImages` with `FakeProcessRunner`: the exact argument lists of 5.2, with and without `-mountpoint`; every result-mapping row; `launchFailed` → `io`; `timedOut` → `timedOut`; create and attach hand the passphrase to the runner, info uses the method without one.
 5. `Detacher`: success with and without `volumeDisk`; busy on unmount and on eject, with the own PID filtered out and an unnamed PID shown as `?`; another dissent gives `diskArbitration`; a hanging arbitrator gives `timedOut` when the `ManualClock` passes the timeout.
 6. `Vault`: `imageExists`; `attachedImage` with a match through a symlink, without a match, with none; `create` on an existing image; `attach` on a missing image; mount-point creation and its failure; `restrictMountPoint` success and failure.
