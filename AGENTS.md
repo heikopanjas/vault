@@ -1,6 +1,6 @@
 # Project Instructions for AI Coding Agents
 
-**Last updated:** 2026-11-29 18:01 CET
+**Last updated:** 2026-11-29 18:17 CET
 
 <!-- {preamble} -->
 
@@ -119,7 +119,7 @@ When initializing a session or analyzing the workspace, refer to instruction fil
 ### Security & Safety
 
 - Never include API keys, tokens, or credentials in code
-- Commit only work whose exit check passes (build, lint, test with the coverage gate)
+- Commit only work whose exit check passes (build, lint, test with the coverage gate); read the exit status of `./build.sh test` itself, never the status of a pipe after it
 - Maintain conventional commit message standards
 - Keep change history transparent through commit messages
 - The passphrase exists only in a `Passphrase` value, the raw `secret` bytes of the `open` packet (zeroed by every holder), and the stdin pipe to `hdiutil`. Never in a `String`, argv, the environment, a file, a log, a crash message or the Keychain

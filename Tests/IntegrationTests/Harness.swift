@@ -136,8 +136,9 @@ struct Harness: Sendable {
         return "\(self.domain)/\(self.label)"
     }
 
-    /// The `auto-close at` timestamps the test agent logged, oldest first: one for the open, one per extend.
-    func loggedDeadlines() async throws -> [String] {
+    /// The `auto-close at` timestamps the test agent logged, oldest first, with the word that starts each message:
+    /// `opened`, `adopted` or `extended`.
+    func loggedDeadlines() async throws -> [(kind: String, timestamp: String)] {
         let print = try await self.launchctl("print", self.agentTarget).stdout
         guard let pid = print.split(separator: "\n").first(where: { $0.trimmingCharacters(in: .whitespaces).hasPrefix("pid = ") }) else {
             return []
@@ -151,7 +152,11 @@ struct Harness: Sendable {
             directory: self.directory
         )
         return output.stdout.split(separator: "\n").compactMap { line in
-            return line.range(of: "auto-close at ").map { String(line[$0.upperBound...]).trimmingCharacters(in: .whitespaces) }
+            guard let deadline = line.range(of: "auto-close at ") else {
+                return nil
+            }
+            let kind = ["opened", "adopted", "extended"].first { line.contains(" \($0)") } ?? ""
+            return (kind, String(line[deadline.upperBound...]).trimmingCharacters(in: .whitespaces))
         }
     }
 
@@ -162,8 +167,14 @@ struct Harness: Sendable {
     private func cleanUp() async -> Void {
         _ = try? await self.launchctl("bootout", self.agentTarget)
         _ = try? await self.waitUntil(timeout: .seconds(35)) { try await self.agentIsLoaded() == false }
-        if let attached = try? await self.attachedImage() {
-            _ = try? await self.hdiutil(["detach", attached.wholeDisk])
+        // Plain detach, retried for 5 s because file watchers such as Spotlight or Hazel briefly hold new volumes,
+        // then -force as a last resort, so no test leaves an image behind.
+        for attempt in 0 ..< 11 {
+            guard let attached = try? await self.attachedImage() else {
+                break
+            }
+            _ = try? await self.hdiutil(attempt == 10 ? ["detach", attached.wholeDisk, "-force"] : ["detach", attached.wholeDisk])
+            try? await Task.sleep(for: .milliseconds(500))
         }
         try? FileManager.default.removeItem(at: self.directory)
     }

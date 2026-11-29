@@ -130,13 +130,18 @@ import VaultKit
             let reopened = try await harness.run(["open"], stdin: "")
             #expect(reopened.status == 0)
             #expect(URL(filePath: String(reopened.stdout.dropLast())).resolvingSymlinksInPath() == harness.mountPoint.resolvingSymlinksInPath())
-            var deadlines: [String] = []
+            // The agent may also have adopted init's brief mount, so only the last open and extend count.
+            var opened: String?
+            var extended: String?
             _ = try await harness.waitUntil(timeout: .seconds(10)) {
-                deadlines = try await harness.loggedDeadlines()
-                return deadlines.count >= 2
+                let deadlines = try await harness.loggedDeadlines()
+                opened = deadlines.last { $0.kind == "opened" }?.timestamp
+                extended = deadlines.last { $0.kind == "extended" }?.timestamp
+                return opened != nil && extended != nil
             }
-            try #require(deadlines.count >= 2)
-            #expect(deadlines[1] > deadlines[0])
+            let openDeadline = try #require(opened)
+            let extendDeadline = try #require(extended)
+            #expect(extendDeadline > openDeadline)
         }
     }
 

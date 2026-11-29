@@ -19,11 +19,12 @@ import VaultKit
             let attached = try await image.attach()
             let volumeDisk = try #require(attached.volumeDisk)
             try await recorder.wait(within: .seconds(2)) { $0.contains(.volumeMounted(bsdName: volumeDisk)) }
+            // DiskArbitration may report the new volume path more than once; only the unmount must add no mount.
+            let mountsBefore = recorder.elements.filter { $0 == .volumeMounted(bsdName: volumeDisk) }.count
             #expect(await arbitration.unmount(bsdName: volumeDisk) == .success)
             #expect(await arbitration.eject(bsdName: attached.wholeDisk) == .success)
             try await recorder.wait(within: .seconds(2)) { $0.contains(.disappeared(bsdName: attached.wholeDisk)) }
-            // Unmounting clears the volume path, which is not a mount.
-            #expect(recorder.elements.filter { $0 == .volumeMounted(bsdName: volumeDisk) }.count == 1)
+            #expect(recorder.elements.filter { $0 == .volumeMounted(bsdName: volumeDisk) }.count == mountsBefore)
         }
     }
 

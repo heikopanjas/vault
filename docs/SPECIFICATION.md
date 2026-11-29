@@ -715,7 +715,7 @@ The timeout, error messages and exit codes for an unreachable agent all live in 
 XPC carries exactly one type, `AgentPacket`, in both directions. All encoding, decoding and versioning happens in VaultKit's `AgentWire`, so it is measured; the XPC adapters only move packets. The passphrase never goes into JSON: it travels as raw bytes in `secret`, so no base64 `String` of it ever exists.
 
 ```swift
-public enum VaultKitInfo { public static let version = "0.14.0" }   // the project version, kept current
+public enum VaultKitInfo { public static let version = "0.14.1" }   // the project version, kept current
 
 public enum AgentProtocol {
     public static let version = 1
@@ -1306,7 +1306,7 @@ All tests use Swift Testing (`import Testing`, `@Test`, `@Suite`, `#expect`, `#r
 - **Agent.** `<tmp>/agent.plist`, identical to the real template except: `Label` and the `MachServices` key are `com.panjas.vault-agent.test.<UUID>`, `ProgramArguments` is `$VAULT_BIN_DIR/vault-agent`, and `EnvironmentVariables` holds `VAULT_CONFIG=<tmp>/vault.conf` and `VAULT_AGENT_SERVICE=<label>`. Loaded with `launchctl bootstrap gui/<uid> <plist>`.
 - **CLI.** `run(_ arguments:, stdin:)` starts `$VAULT_BIN_DIR/vault` with an environment of only `HOME`, `PATH`, `VAULT_CONFIG` and `VAULT_AGENT_SERVICE`, feeds `stdin` (passphrase lines end in `\n`), and returns exit status, stdout and stderr. Test passphrase: `test-passphrase`.
 - **Waiting.** `waitUntil(timeout:_:)` polls every 250 ms.
-- **Cleanup.** `launchctl bootout` of the test label and wait until `launchctl print` fails (at most 35 s). Then, if the test image is still attached, plain `hdiutil detach <whole disk>`. Then delete the directory.
+- **Cleanup.** `launchctl bootout` of the test label and wait until `launchctl print` fails (at most 35 s). Then, if the test image is still attached, plain `hdiutil detach <whole disk>`, retried every 500 ms for 5 s because file watchers such as Spotlight or third-party tools briefly hold new volumes, and `hdiutil detach -force` as a last resort, so no test leaves an image attached. `ThrowawayImage` cleans up the same way. `-force` appears only in `Tests/`; product code never uses it (section 10). Then delete the directory.
 
 ### 11.5 VaultKit unit cases
 

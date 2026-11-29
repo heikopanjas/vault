@@ -4,6 +4,16 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.14.1, test stability fixes 18:17)
+
+- commit f721d2e was made although its test run had failed: the command chain read the exit status of a pipe instead of ./build.sh test; AGENTS.md now forbids that
+- integration case 13 compared the wrong two log lines when the agent had also adopted the brief mount of init; it now compares the last opened and the last extended deadline
+- the DiskArbitration system test demanded exactly one mount event, but under load DiskArbitration may report a new volume path twice; it now checks only that the unmount adds no mount event, which is what the spec requires
+- a throwaway image stayed attached because a third-party file watcher (Hazel) held the new volume; ThrowawayImage and the integration harness now retry the plain detach for 5 s and use -force only as a last resort, in Tests only; spec 11.4 says so
+- three and then two full runs pass the gate with no images, temp directories or test agents left
+- rationale: the exit check must be trustworthy before the MVP is declared done
+- version bump: 0.14.0 to 0.14.1 (PATCH - test fixes only)
+
 ### 2026-11-29 (v0.14.0, step 14 integration, mvp 18:01)
 
 - added the integration harness and the 16 cases of spec 11.9: a throwaway launchd agent per test with a unique label and Mach service, the CLI run with only HOME, PATH, VAULT_CONFIG and VAULT_AGENT_SERVICE, and cleanup on every path

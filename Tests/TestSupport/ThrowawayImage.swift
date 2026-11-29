@@ -60,10 +60,19 @@ public final class ThrowawayImage: Sendable {
         return try await self.images.attached().first { $0.imagePath.resolvingSymlinksInPath().path(percentEncoded: false) == resolved }
     }
 
-    /// Plain `hdiutil detach` of the whole disk, if the image is attached.
+    /// Detaches the image if it is attached: plain `hdiutil detach`, retried for 5 s because file watchers such as
+    /// Spotlight or Hazel briefly hold new volumes, then `-force` as a last resort, so no test leaves an image behind.
     public func detachIfAttached() async -> Void {
-        if let attached = try? await self.currentlyAttached() {
-            _ = try? await SystemProcessRunner().run(URL(filePath: "/usr/bin/hdiutil"), arguments: ["detach", attached.wholeDisk], timeout: .seconds(30))
+        for attempt in 0 ..< 11 {
+            guard let attached = try? await self.currentlyAttached() else {
+                return
+            }
+            var arguments = ["detach", attached.wholeDisk]
+            if attempt == 10 {
+                arguments.append("-force")
+            }
+            _ = try? await SystemProcessRunner().run(URL(filePath: "/usr/bin/hdiutil"), arguments: arguments, timeout: .seconds(30))
+            try? await Task.sleep(for: .milliseconds(500))
         }
     }
 
