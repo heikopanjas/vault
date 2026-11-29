@@ -98,13 +98,13 @@ Before writing Swift code, load the `swift-coding-conventions` and `swift-concur
 - [x] Tests: 11.5.5 and 11.5.6, including the hanging arbitrator with `ManualClock`
 - [x] Exit check
 
-### Step 7: Policy, status texts, notifier (spec 5.2, 7.6, 8.3, 11.5 cases 7–9)
+### Step 7: Policy, status texts, notifier (spec 5.2, 7.6, 8.3, 11.5 cases 7–9) — done 2026-11-29
 
-- [ ] `Sources/VaultKit/AutoClosePolicy.swift`: `start`, `nextAction` (waits capped at 30 s), `busy` (`true` once per session), `end`
-- [ ] `Sources/VaultKit/StatusFormatter.swift`: the four line shapes from 8.3, minutes rounded up with a minimum of 1, an em dash with spaces. Needs `VaultStatus` and `VaultSession`; write `Wire/VaultStatus.swift` and `Wire/VaultSession.swift` now
-- [ ] `Sources/VaultKit/Notifier.swift`: `busyMessage` (with and without holders), `arguments` (the message is passed as an argv item, never in the script text), and `post` (title `vault`, 5 s timeout, logs launch failure, timeout and non-zero exit, never throws)
-- [ ] Tests: 11.5.7, 11.5.8 (59 s gives `1 min`, 61 s gives `2 min`, 0 s gives `1 min`), 11.5.9 (a message with `"` and `\`)
-- [ ] Exit check
+- [x] `Sources/VaultKit/AutoClosePolicy.swift`: `start`, `nextAction` (waits capped at 30 s), `busy` (`true` once per session), `end`
+- [x] `Sources/VaultKit/StatusFormatter.swift`: the four line shapes from 8.3, minutes rounded up with a minimum of 1, an em dash with spaces. Needs `VaultStatus` and `VaultSession`; write `Wire/VaultStatus.swift` and `Wire/VaultSession.swift` now
+- [x] `Sources/VaultKit/Notifier.swift`: `busyMessage` (with and without holders), `arguments` (the message is passed as an argv item, never in the script text), and `post` (title `vault`, 5 s timeout, logs launch failure, timeout and non-zero exit, never throws)
+- [x] Tests: 11.5.7, 11.5.8 (59 s gives `1 min`, 61 s gives `2 min`, 0 s gives `1 min`), 11.5.9 (a message with `"` and `\`)
+- [x] Exit check
 
 ### Step 8: Wire protocol (spec 6, 11.5 case 10)
 

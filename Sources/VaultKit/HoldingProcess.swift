@@ -9,4 +9,9 @@ public struct HoldingProcess: Sendable, Equatable, Codable {
         self.pid = pid
         self.name = name
     }
+
+    /// The holders as shown to the user, e.g. `Terminal (812), ssh (901)`.
+    static func listing(_ holders: [HoldingProcess]) -> String {
+        return holders.map { "\($0.name) (\($0.pid))" }.joined(separator: ", ")
+    }
 }

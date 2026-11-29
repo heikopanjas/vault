@@ -4,6 +4,16 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.7.0, step 7 policy, status and notifier 16:25)
+
+- added AutoClosePolicy with waits capped at 30 s and one notification per session
+- added StatusFormatter for the four status lines and Notifier, which passes the message to osascript as an argv item and logs every failure
+- added VaultSession and VaultStatus to Sources/VaultKit/Wire ahead of step 8, as the status line needs them
+- the holder listing Terminal (812), ssh (901) lives in one internal helper on HoldingProcess, shared by the status line and the notification
+- new tests cover spec 11.5 cases 7 to 9; VaultKit stays at 100% coverage
+- rationale: plan step 7
+- version bump: 0.6.0 to 0.7.0 (MINOR - new public API AutoClosePolicy, StatusFormatter, Notifier, VaultSession, VaultStatus)
+
 ### 2026-11-29 (v0.6.0, step 6 detacher and vault 16:23)
 
 - added Detacher: unmount then eject raced against a WallClock deadline in a task group, busy mapped to the holding processes without the own PID, sorted, unnamed shown as a question mark
