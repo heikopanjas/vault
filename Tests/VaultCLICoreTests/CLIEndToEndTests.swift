@@ -55,8 +55,8 @@ import os
             context.stderr = { output.write(stderr: $0) }
             context.setUmask = { _ in }
 
-            #expect(await VaultCLI.run(arguments: ["init"], context: context) == 0)
-            #expect(output.stdout == "created \(image.path(percentEncoded: false))\n")
+            #expect(await VaultCLI.run(arguments: ["init", "cli", "--image", image.path(percentEncoded: false)], context: context) == 0)
+            #expect(output.stdout == "created \(image.path(percentEncoded: false))\nwrote \(configuration.path(percentEncoded: false))\n")
 
             output.reset()
             #expect(await VaultCLI.run(arguments: ["open"], context: context) == 0)

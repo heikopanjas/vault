@@ -4,6 +4,14 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.17.0, vault names in the cli 20:25)
+
+- vault init now takes the vault's name as its required positional argument and the image path as a required --image option; --name is gone, the name is the volume name
+- init writes name and image into vault.conf every time, mount and timeout when given; vault.conf has a new key name, default Vault, checked by VaultConfiguration.nameProblem (not empty, no / or :, no line break)
+- open, close and status take an optional vault name; without it they mean the configured vault, with another name they exit 1 with no vault named before the agent is asked; the agent and the protocol are unchanged
+- rationale: user decision to keep one vault but shape the CLI for several; the user chose an optional name for open, close and status, the name as volume name, and a name on status too
+- version bump: 0.16.0 to 0.17.0 (MINOR - CLI change before 1.0; init's arguments are incompatible with 0.16)
+
 ### 2026-11-29 (v0.16.0, init mount option 20:11)
 
 - vault init takes --mount, the mount point; init attaches the new image there, creating the directory, and writes mount into vault.conf together with image and timeout

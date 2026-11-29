@@ -32,21 +32,21 @@ This stops the agent, which closes an open vault, and removes the two binaries a
 
 ## Usage
 
-Create the vault once:
+Create the vault once, giving it a name and the image path:
 
 ```sh
-vault init
+vault init Vault --image ~/Vault.sparsebundle
 ```
 
-`init` asks for a new passphrase twice and creates `~/Vault.sparsebundle`, a 1 GB sparse bundle encrypted with AES-256, with a volume named `Vault`. It then turns off Spotlight indexing on the new volume with `sudo mdutil`, so it may ask for your macOS password. If that step fails, `init` prints the command to run yourself and carries on. `init` refuses to overwrite an existing image.
+`init` asks for a new passphrase twice and creates the image, a 1 GB sparse bundle encrypted with AES-256. The name is also the volume name Finder shows. It then turns off Spotlight indexing on the new volume with `sudo mdutil`, so it may ask for your macOS password. If that step fails, `init` prints the command to run yourself and carries on. `init` refuses to overwrite an existing image.
 
-`init` can also choose where the image goes, where it is mounted, what the volume is called and how long sessions last:
+`init` can also choose where the vault is mounted and how long sessions last:
 
 ```sh
-vault init ~/Keys/Work.sparsebundle --mount ~/Work --name Work --timeout 30
+vault init Work --image ~/Keys/Work.sparsebundle --mount ~/Work --timeout 30
 ```
 
-The image path must end in `.sparsebundle`. Both paths may be relative to the current directory. `--mount` sets the mount point; vault creates the directory if needed. `--name` sets the volume name that Finder shows; without a mount point, macOS mounts the vault at `/Volumes/<name>`. `init` writes the image path, the mount point and the timeout into `vault.conf`, so `vault open` and the agent use them from then on. It changes only the lines for the options you gave and keeps the rest of the file.
+The image path must end in `.sparsebundle`. Both paths may be relative to the current directory. `--mount` sets the mount point; vault creates the directory if needed. Without a mount point, macOS mounts the vault at `/Volumes/<name>`. The name may not contain `/` or `:`. `init` writes the name, the image path and, if given, the mount point and the timeout into `vault.conf`, so `vault open` and the agent use them from then on. It changes only those lines and keeps the rest of the file.
 
 Open the vault and change into it:
 
@@ -92,6 +92,8 @@ open at /Volumes/Vault — closing, in use by Terminal (812), ssh (901)
 open at /Volumes/Vault — closing, retrying
 ```
 
+`open`, `close` and `status` also take the vault's name, for example `vault open Work`. Without it they mean the configured vault. With a name that is not the configured one, they stop with `no vault named …`. vault manages one vault for now; the names are there so that a later version can handle several.
+
 `vault --help` lists the commands, `vault help init` or `vault init --help` explains one, and `vault --version` prints the version.
 
 When stdin is not a terminal, `vault` reads the passphrase as one line from stdin, so scripts can pipe it in. Keep it out of your shell history if you do.
@@ -108,7 +110,7 @@ When stdin is not a terminal, `vault` reads the passphrase as one line from stdi
 
 ## Configuration
 
-Settings live in `~/.config/vault/vault.conf`. The file is optional; without it every setting has its default. The `VAULT_CONFIG` environment variable points vault at another file. Only `vault init` writes it, and only the `image`, `mount` and `timeout` lines for what you gave it on the command line.
+Settings live in `~/.config/vault/vault.conf`. The file is optional; without it every setting has its default. The `VAULT_CONFIG` environment variable points vault at another file. Only `vault init` writes it: the `name` and `image` lines, and `mount` and `timeout` when you gave them.
 
 ```
 # ~/.config/vault/vault.conf
@@ -119,8 +121,9 @@ timeout = 20
 
 | Key | Default | Meaning |
 | --- | --- | --- |
+| `name` | `Vault` | The vault's name and volume name, which `open`, `close` and `status` accept. Not empty, without `/` or `:` |
 | `image` | `~/Vault.sparsebundle` | The vault image. An absolute path or one starting with `~/`, ending in `.sparsebundle` |
-| `mount` | not set | Where to mount the vault. Without it macOS picks the place, normally `/Volumes/` followed by the volume name. vault creates the directory if needed |
+| `mount` | not set | Where to mount the vault. Without it macOS picks the place, normally `/Volumes/` followed by the name. vault creates the directory if needed |
 | `timeout` | `15` | Minutes until the vault closes on its own, from 1 to 1440. `vault open --timeout` overrides it for one session |
 | `test_timeout_seconds` | not set | Debug builds only: replaces `timeout` with a number of seconds, for the tests |
 | `test_retry_seconds` | not set | Debug builds only: replaces the 60 s wait between busy retries, for the tests |

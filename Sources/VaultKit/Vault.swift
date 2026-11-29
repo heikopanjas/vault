@@ -2,9 +2,6 @@ import Foundation
 
 /// The vault operations on the configured image, over the disk image, detach and file system ports (spec 5.2).
 public struct Vault: Sendable {
-    /// The volume name `init` uses without `--name`.
-    public static let defaultVolumeName = "Vault"
-
     private let configuration: VaultConfiguration
     private let images: any DiskImages
     private let detacher: Detacher

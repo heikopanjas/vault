@@ -85,7 +85,7 @@ import VaultKit
         let fixture = Fixture(imageExists: false)
         try await fixture.vault.create(volumeName: "Keys", passphrase: Self.passphrase())
         #expect(fixture.images.calls == [.create(image: Self.imageURL, volumeName: "Keys", passphrase: Array("test-passphrase".utf8))])
-        #expect(Vault.defaultVolumeName == "Vault")
+        #expect(VaultConfiguration.defaultName == "Vault")
     }
 
     @Test func createHandsThePassphraseToTheImages() async throws {

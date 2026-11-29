@@ -4,6 +4,7 @@ import Foundation
 public struct VaultConfiguration: Sendable, Equatable {
     /// A setting in `vault.conf`. Keys starting with `test_` exist only when test keys are allowed.
     private enum Key: String {
+        case name
         case image
         case mount
         case timeout
@@ -11,12 +12,16 @@ public struct VaultConfiguration: Sendable, Equatable {
         case testRetrySeconds = "test_retry_seconds"
     }
 
+    /// The name of a vault whose configuration sets none; also the default volume name.
+    public static let defaultName = "Vault"
     private static let defaultTimeoutMinutes = 15
     private static let defaultBusyRetrySeconds = 60
     /// The valid values of `timeout`, and of the `--timeout` options, in minutes.
     public static let timeoutMinutesRange = 1 ... 1440
     private static let testSecondsRange = 1 ... 3600
 
+    /// The vault's name, which `open`, `close` and `status` accept as an argument; also the volume name.
+    public var name: String
     /// The sparse bundle, absolute and with `~` expanded.
     public var imageURL: URL
     /// The mount point, or `nil` to let macOS choose one.
@@ -26,7 +31,8 @@ public struct VaultConfiguration: Sendable, Equatable {
     /// The wait before a busy close is retried: 60 s, or `test_retry_seconds` when test keys are allowed.
     public var busyRetryInterval: Duration
 
-    public init(imageURL: URL, mountPoint: URL?, timeout: Duration, busyRetryInterval: Duration) {
+    public init(name: String, imageURL: URL, mountPoint: URL?, timeout: Duration, busyRetryInterval: Duration) {
+        self.name = name
         self.imageURL = imageURL
         self.mountPoint = mountPoint
         self.timeout = timeout
@@ -36,6 +42,7 @@ public struct VaultConfiguration: Sendable, Equatable {
     /// The configuration used when `vault.conf` does not exist.
     public static func defaults(home: URL) -> VaultConfiguration {
         return VaultConfiguration(
+            name: Self.defaultName,
             imageURL: home.appending(path: "Vault.sparsebundle"),
             mountPoint: nil,
             timeout: .seconds(Self.defaultTimeoutMinutes * 60),
@@ -129,6 +136,11 @@ public struct VaultConfiguration: Sendable, Equatable {
             }
             firstLines[key] = lineNumber
             switch key {
+                case .name:
+                    if let problem = Self.nameProblem(value) {
+                        throw ConfigurationError(line: lineNumber, message: "name \(problem)")
+                    }
+                    configuration.name = value
                 case .image:
                     configuration.imageURL = try Self.imageURL(from: value, lineNumber: lineNumber, home: home)
                 case .mount:
@@ -149,6 +161,21 @@ public struct VaultConfiguration: Sendable, Equatable {
             configuration.timeout = testTimeout
         }
         return configuration
+    }
+
+    /// Why a vault name is not usable, or `nil` when it is. A name becomes the volume name and, without a mount
+    /// point, the last part of `/Volumes/<name>`, so it may not be empty or contain `/`, `:` or a line break.
+    public static func nameProblem(_ name: String) -> String? {
+        if name.isEmpty == true {
+            return "must not be empty"
+        }
+        if name.contains("/") == true || name.contains(":") == true {
+            return "must not contain / or :"
+        }
+        if name.contains("\n") == true {
+            return "must not contain a line break"
+        }
+        return nil
     }
 
     /// Splits a non-blank, non-comment line into a known key and its non-empty value.

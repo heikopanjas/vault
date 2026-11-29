@@ -73,7 +73,7 @@ struct Harness: Sendable {
 
     /// Creates the test image through `vault init`.
     func initialize() async throws -> Void {
-        let output = try await self.run(["init"], stdin: "\(Self.passphrase)\n\(Self.passphrase)\n")
+        let output = try await self.run(["init", "Vault", "--image", self.imageURL.path(percentEncoded: false)], stdin: "\(Self.passphrase)\n\(Self.passphrase)\n")
         try #require(output.status == 0, "init failed: \(output.stderr)")
     }
 

@@ -7,29 +7,33 @@ import VaultKit
 @Suite(.serialized) struct IntegrationTests {
     @Test func initCreatesTheImageOnce() async throws {
         try await Harness.with { harness in
-            let first = try await harness.run(["init"], stdin: "test-passphrase\ntest-passphrase\n")
+            let initialize = ["init", "Vault", "--image", harness.imageURL.path(percentEncoded: false)]
+            let first = try await harness.run(initialize, stdin: "test-passphrase\ntest-passphrase\n")
             #expect(first.status == 0)
-            #expect(first.stdout == "created \(harness.imageURL.path(percentEncoded: false))\n")
+            #expect(first.stdout == "created \(harness.imageURL.path(percentEncoded: false))\nwrote \(harness.configurationURL.path(percentEncoded: false))\n")
             let modified = try FileManager.default.attributesOfItem(atPath: harness.imageURL.path(percentEncoded: false))[.modificationDate] as? Date
-            let second = try await harness.run(["init"], stdin: "test-passphrase\ntest-passphrase\n")
+            let second = try await harness.run(initialize, stdin: "test-passphrase\ntest-passphrase\n")
             #expect(second.status == 1)
             let after = try FileManager.default.attributesOfItem(atPath: harness.imageURL.path(percentEncoded: false))[.modificationDate] as? Date
             #expect(after == modified)
         }
     }
 
-    @Test func initWritesTheConfigurationAndOpenTakesATimeout() async throws {
+    @Test func initWritesTheConfigurationAndCommandsTakeTheName() async throws {
         try await Harness.with { harness in
             // Only a comment, so init has to add the image, the mount point and the timeout itself.
             let mount = harness.mountPoint.path(percentEncoded: false)
             let image = harness.imageURL.path(percentEncoded: false)
             try Data("# written by the test\n".utf8).write(to: harness.configurationURL)
-            let arguments = ["init", image, "--mount", mount, "--name", "Keys", "--timeout", "7"]
+            let arguments = ["init", "Keys", "--image", image, "--mount", mount, "--timeout", "7"]
             let created = try await harness.run(arguments, stdin: "test-passphrase\ntest-passphrase\n")
             #expect(created.status == 0)
             let text = try String(contentsOf: harness.configurationURL, encoding: .utf8)
-            #expect(text == "# written by the test\nimage = \(image)\nmount = \(mount)\ntimeout = 7\n")
-            #expect(try await harness.run(["open"], stdin: "test-passphrase\n").status == 0)
+            #expect(text == "# written by the test\nname = Keys\nimage = \(image)\nmount = \(mount)\ntimeout = 7\n")
+            let wrongName = try await harness.run(["open", "Home"], stdin: "test-passphrase\n")
+            #expect(wrongName.status == 1)
+            #expect(wrongName.stderr == "vault: no vault named Home; the configured vault is Keys\n")
+            #expect(try await harness.run(["open", "Keys"], stdin: "test-passphrase\n").status == 0)
             #expect(try await harness.run(["status"]).stdout.contains("auto-close in 7 min") == true)
             let volumeDisk = try #require(try await harness.attachedImage()?.volumeDisk)
             let info = try await harness.diskutil("info", "-plist", volumeDisk).stdout
@@ -37,13 +41,13 @@ import VaultKit
             #expect(plist?["VolumeName"] as? String == "Keys")
             #expect(try await harness.run(["open", "--timeout", "3"]).status == 0)
             #expect(try await harness.run(["status"]).stdout.contains("auto-close in 3 min") == true)
-            #expect(try await harness.run(["close"]).status == 0)
+            #expect(try await harness.run(["close", "Keys"]).status == 0)
         }
     }
 
     @Test func initWithDifferentPassphrasesCreatesNothing() async throws {
         try await Harness.with { harness in
-            let output = try await harness.run(["init"], stdin: "one\ntwo\n")
+            let output = try await harness.run(["init", "Vault", "--image", harness.imageURL.path(percentEncoded: false)], stdin: "one\ntwo\n")
             #expect(output.status == 1)
             #expect(FileManager.default.fileExists(atPath: harness.imageURL.path(percentEncoded: false)) == false)
         }

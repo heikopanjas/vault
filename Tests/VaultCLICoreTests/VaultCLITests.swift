@@ -19,9 +19,9 @@ import VaultKit
     }
 
     @Test(arguments: [
-        (["init", "--help"], "Create the encrypted vault image.", "USAGE: vault init"),
-        (["help", "init"], "Create the encrypted vault image.", "USAGE: vault init"),
-        (["open", "-h"], "Open the vault, or extend it when it is open", "USAGE: vault open"),
+        (["init", "--help"], "Create an encrypted vault.", "USAGE: vault init <name> --image <image>"),
+        (["help", "init"], "Create an encrypted vault.", "USAGE: vault init <name> --image <image>"),
+        (["open", "-h"], "Open the vault, or extend it when it is open", "USAGE: vault open [<name>]"),
         (["help", "close"], "Close the vault now.", "USAGE: vault close"),
         (["status", "--help"], "Show whether the vault is open and when it closes.", "USAGE: vault status")
     ])
@@ -47,7 +47,7 @@ import VaultKit
         #expect(fixture.stdout == VaultKitInfo.version + "\n")
     }
 
-    @Test(arguments: [["frobnicate"], ["status", "extra"]])
+    @Test(arguments: [["frobnicate"], ["status", "Work", "extra"]])
     func usageErrorsExitWith64(arguments: [String]) async {
         let fixture = CLIFixture()
         #expect(await VaultCLITests.run(fixture, arguments) == 64)

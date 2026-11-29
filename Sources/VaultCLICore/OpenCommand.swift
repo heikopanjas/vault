@@ -7,6 +7,9 @@ import VaultKit
 struct OpenCommand: ParsableCommand, VaultSubcommand {
     static let configuration = CommandConfiguration(commandName: "open", abstract: "Open the vault, or extend it when it is open, and print its mount point.")
 
+    @Argument(help: "The vault's name. Without it, the configured vault.")
+    var name: String?
+
     @Option(help: "Minutes until this session closes, from 1 to 1440. Without it, the timeout in vault.conf.")
     var timeout: Int?
 
@@ -20,6 +23,9 @@ struct OpenCommand: ParsableCommand, VaultSubcommand {
 
     func execute(in context: CLIContext) async -> Int32 {
         context.setUmask(0o077)
+        if let failure = VaultSelection.failure(selecting: self.name, context: context) {
+            return failure
+        }
         let client = AgentClient(transport: context.transport, clock: context.clock)
         let reply: AgentReply
         do {

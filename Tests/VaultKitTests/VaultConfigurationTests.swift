@@ -23,6 +23,8 @@ import VaultKit
         InvalidCase(text: "# comment\ntimeout 5", line: 2, message: "expected a line of the form key = value"),
         InvalidCase(text: "timeout =", line: 1, message: "timeout has no value"),
         InvalidCase(text: "image = Vault.sparsebundle", line: 1, message: "image must be an absolute path or start with ~/"),
+        InvalidCase(text: "name = Work/Home", line: 1, message: "name must not contain / or :"),
+        InvalidCase(text: "timeout = 5\nname = a:b", line: 2, message: "name must not contain / or :"),
         InvalidCase(text: "mount = ~", line: 1, message: "mount must be an absolute path or start with ~/"),
         InvalidCase(text: "image = /Users/tester/Vault.dmg", line: 1, message: "image must end in .sparsebundle"),
         InvalidCase(text: "timeout = 0", line: 1, message: "timeout must be an integer from 1 to 1440"),
@@ -38,6 +40,7 @@ import VaultKit
 
     @Test func defaultsUseTheHomeDirectory() {
         let configuration = VaultConfiguration.defaults(home: Self.home)
+        #expect(configuration.name == "Vault")
         #expect(configuration.imageURL == URL(filePath: "/Users/tester/Vault.sparsebundle"))
         #expect(configuration.mountPoint == nil)
         #expect(configuration.timeout == .seconds(15 * 60))
@@ -103,6 +106,12 @@ import VaultKit
         #expect(try VaultConfiguration.loadText(environment: [:], fileSystem: fileSystem) == "# mine\ntimeout = 5\n")
     }
 
+    @Test(arguments: [("Work", String?.none), ("", "must not be empty"), ("a/b", "must not contain / or :"), ("a:b", "must not contain / or :"), ("a\nb", "must not contain a line break")]
+    )
+    func namesAreChecked(name: String, problem: String?) {
+        #expect(VaultConfiguration.nameProblem(name) == problem)
+    }
+
     // MARK: Updating
 
     @Test func updatingAnEmptyTextAddsTheSettings() {
@@ -131,6 +140,7 @@ import VaultKit
 
     @Test func everyKeyParses() throws {
         let text = """
+            name = Work Keys
             image = /Volumes/Data/Keys.sparsebundle
             mount = /Users/tester/mnt/vault
             timeout = 20
@@ -139,6 +149,7 @@ import VaultKit
             """
         let configuration = try VaultConfiguration.parse(text, home: Self.home, allowTestKeys: true)
         let expected = VaultConfiguration(
+            name: "Work Keys",
             imageURL: URL(filePath: "/Volumes/Data/Keys.sparsebundle"),
             mountPoint: URL(filePath: "/Users/tester/mnt/vault"),
             timeout: .seconds(2),
