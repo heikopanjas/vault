@@ -4,6 +4,14 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.13.0, step 13 xpc executables 17:51)
+
+- wrote the four exempt files of spec 5.6: vault-agent main and XPCAgentListener, vault main and XPCAgentTransport; they compile against the macOS 26.2 SDK with no change beyond the agreed preconcurrency import
+- swift format added line breaks before catch and adjusted one comment's spacing; the spec listings were updated to the formatted files, so code and spec stay identical, no logic changed
+- smoke test of the release binaries: version, help, usage error 64, unreachable agent 69, and vault-agent started outside launchd exits 69 through listenFailed
+- rationale: plan step 13
+- version bump: 0.12.0 to 0.13.0 (MINOR - the two executables now work)
+
 ### 2026-11-29 (v0.12.0, step 12 cli core 17:49)
 
 - added VaultCLICore: CLIContext with live, AgentClient, VaultCLI over ArgumentParser without exit, VaultCommand, VaultSubcommand, CLIReport with every message of spec 8.4, and the init, open, close and status commands

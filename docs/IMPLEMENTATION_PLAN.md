@@ -184,13 +184,13 @@ Each adapter gets its system test exactly as in the 5.3 table, followed by a gat
 
 ## Phase 7 — Executables and integration
 
-### Step 13: Exempt executables (spec 5.6)
+### Step 13: Exempt executables (spec 5.6) — done 2026-11-29
 
-- [ ] Write the four files exactly as given in 5.6
-- [ ] `XPCAgentListener.swift` uses `@preconcurrency import XPC`, as the spec now lists it (verified to compile against the macOS 26.2 SDK)
-- [ ] If the installed SDK forces any further change, make the smallest change possible, add no logic, and note it in `UPDATES.md`
-- [ ] Each file is at most 60 lines; `build.sh` checks this
-- [ ] Exit check
+- [x] Write the four files exactly as given in 5.6
+- [x] `XPCAgentListener.swift` uses `@preconcurrency import XPC`, as the spec now lists it (verified to compile against the macOS 26.2 SDK)
+- [x] If the installed SDK forces any further change, make the smallest change possible, add no logic, and note it in `UPDATES.md` (none needed; only `swift format` line breaks, copied back into the spec)
+- [x] Each file is at most 60 lines; `build.sh` checks this
+- [x] Exit check
 
 ### Step 14: Integration harness and cases (spec 11.4, 11.9)
 

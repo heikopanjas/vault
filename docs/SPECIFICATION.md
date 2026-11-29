@@ -623,11 +623,12 @@ let handler = await runtime.start(onStop: { status in exit(status) })
 let listener: XPCListener
 do {
     listener = try XPCAgentListener.start(serviceName: runtime.serviceName, handler: handler)
-} catch {
+}
+catch {
     exit(runtime.listenFailed(error))
 }
 withExtendedLifetime(listener) {
-    RunLoop.main.run()   // distributed notifications need the main run loop
+    RunLoop.main.run()  // distributed notifications need the main run loop
 }
 ```
 
@@ -690,11 +691,13 @@ struct XPCAgentTransport: AgentTransport {
                     try session.send(packet) { result in
                         continuation.resume(with: Result { try result.get().decode(as: AgentPacket.self) })
                     }
-                } catch {
+                }
+                catch {
                     continuation.resume(throwing: error)
                 }
             }
-        } catch {
+        }
+        catch {
             throw TransportError(message: String(describing: error))
         }
     }
@@ -708,7 +711,7 @@ The timeout, error messages and exit codes for an unreachable agent all live in 
 XPC carries exactly one type, `AgentPacket`, in both directions. All encoding, decoding and versioning happens in VaultKit's `AgentWire`, so it is measured; the XPC adapters only move packets. The passphrase never goes into JSON: it travels as raw bytes in `secret`, so no base64 `String` of it ever exists.
 
 ```swift
-public enum VaultKitInfo { public static let version = "0.12.0" }   // the project version, kept current
+public enum VaultKitInfo { public static let version = "0.13.0" }   // the project version, kept current
 
 public enum AgentProtocol {
     public static let version = 1
