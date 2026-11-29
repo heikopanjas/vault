@@ -1268,7 +1268,7 @@ Sleep, screen lock and logout cannot be triggered safely from tests; posting a f
 
 Work in this order. A step is done only when `./build.sh build`, `./build.sh lint` and `./build.sh test` pass, the last including the coverage gate over all code written so far. No step starts before the previous one is done.
 
-1. Scaffold: `Package.swift` with every target of section 3, `.swift-format`, `build.sh`, `README.md` stub, plist template. Both exempt directories get their two files with an empty body for now.
+1. Scaffold: `Package.swift` with every target of section 3, `.swift-format`, `build.sh`, plist template. Both exempt directories get their two files with an empty body for now.
 2. `TestSupport` skeleton; `Configuration.swift` with 11.5 cases 1–2.
 3. `Passphrase.swift`, `VaultError.swift` with 11.5 case 11.
 4. `Ports.swift` and the matching fakes in `TestSupport`.

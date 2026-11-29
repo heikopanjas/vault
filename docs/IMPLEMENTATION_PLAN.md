@@ -43,7 +43,6 @@ Before writing Swift code, load the `swift-coding-conventions` and `swift-concur
 - [ ] Add one placeholder source file per library and test target so SwiftPM builds. It holds no functions, so the gate does not expect coverage data yet
 - [ ] Keep `build.sh` unchanged (it already matches the spec exactly); `chmod +x build.sh`; check that `shellcheck -s bash build.sh` reports nothing
 - [ ] Create `Resources/com.panjas.vault-agent.plist.in` exactly as given in spec section 9
-- [ ] Create a `README.md` stub (title, one-line description, "see docs/SPECIFICATION.md")
 - [ ] Update `.gitignore` if new build outputs appear
 - [ ] Check that `./build.sh test` runs with zero tests and empty libraries, and that the gate passes. If `swift test` or `llvm-cov report` fails on empty targets, add a trivial measured function with a test instead of changing `build.sh`
 - [ ] Exit check
@@ -207,6 +206,8 @@ Each adapter gets its system test exactly as in the 5.3 table, followed by a gat
 - [ ] Only the user runs these commands; the agent does not
 
 ### Step 16: README (spec 9)
+
+Written once the MVP is done (phases 1 to 7 complete: agent and CLI working, integration tests and the coverage gate passing). No README or stub exists before that.
 
 - [ ] `README.md` covers every item in spec section 9: requirements; install and uninstall; the four commands with examples, including `cd "$(vault open)"`; every config key; when the vault closes automatically; backups (copy the image while closed); `hdiutil resize` and `hdiutil chpass` while closed; the Script Editor notification permission; the "Background Items Added" notice and Login Items location; `log stream --predicate 'subsystem == "com.panjas.vault"'`; `launchctl kickstart -k gui/$(id -u)/com.panjas.vault-agent`
 - [ ] Add a License section pointing to `LICENSE` (MIT)

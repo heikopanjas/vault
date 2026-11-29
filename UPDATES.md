@@ -4,6 +4,20 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.1.0, copyright without year 15:47)
+
+- removed the year from the copyright notice in LICENSE
+- copyright notices never carry a year, recorded in AGENTS.md
+- rationale: user decision; the year has no legal effect
+- version bump: none, documentation only
+
+### 2026-11-29 (v0.1.0, readme after mvp 15:47)
+
+- the README is written after the MVP (phases 1 to 7 of the plan), in step 16
+- removed the README stub from plan step 1 and spec section 12 step 1
+- rationale: user decision; document the product once it works end to end
+- version bump: none, documentation only
+
 ### 2026-11-29 (v0.1.0, default branch develop 15:45)
 
 - the default and working branch is now develop; main still exists

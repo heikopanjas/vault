@@ -1,6 +1,6 @@
 # Project Instructions for AI Coding Agents
 
-**Last updated:** 2026-11-29 15:45 CET
+**Last updated:** 2026-11-29 15:47 CET
 
 <!-- {preamble} -->
 
@@ -36,7 +36,7 @@ Components:
 - **Formatting:** `swift format` with `.swift-format` (line length 167, 4-space indentation)
 - **Version Control:** Git
 - **Package Manager:** Swift Package Manager
-- **License:** MIT (see `LICENSE`)
+- **License:** MIT (see `LICENSE`). Copyright notices never carry a year: `Copyright (c) Heiko Panjas`
 
 ## Session Protocol
 
@@ -141,7 +141,7 @@ The 100% coverage gate (spec section 11.1) is the definition of done for the pro
 - Specification: `docs/SPECIFICATION.md` is binding; propose spec changes to the user instead of silently diverging
 - Code comments: doc comments on the public surface; other comments only where the code cannot say it
 - API documentation: the required public signatures are in spec section 5
-- README updates: `README.md` must cover every item in spec section 9 (requirements, install/uninstall, the four commands including `cd "$(vault open)"`, every config key, auto-close triggers, backup, resize and passphrase change, the Script Editor notification permission, reading the log, restarting the agent); update it whenever user-facing behavior changes
+- README updates: `README.md` must cover every item in spec section 9 (requirements, install/uninstall, the four commands including `cd "$(vault open)"`, every config key, auto-close triggers, backup, resize and passphrase change, the Script Editor notification permission, reading the log, restarting the agent). It is written after the MVP (plan step 16), with no stub before that; from then on, update it whenever user-facing behavior changes
 - Changelog: maintained in `UPDATES.md` (see the `recent-updates` skill)
 
 <!-- {languages} -->
