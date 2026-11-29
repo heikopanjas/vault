@@ -416,7 +416,7 @@ public struct Detacher: Sendable {
 
 1. If `volumeDisk` is set: `unmount(volumeDisk)`. Then `eject(wholeDisk)`.
 2. `dissented(busy)` on either step: throw `busy(holders)`, where holders are `inspector.pids(usingVolumeAt: mountPoint)` without `currentPID`, named by `inspector.name(of:)` or `?`, sorted by PID. Any other dissent: `diskArbitration(status:)`.
-3. The two steps race `clock.sleep(until: now + timeout)` in a task group; the sleep winning throws `timedOut`.
+3. The two steps race `clock.sleep(until: now + timeout)` in a task group; the sleep winning throws `timedOut`. A task group waits for every child, so `SystemDiskArbitration` returns from `unmount` and `eject` as soon as the calling task is cancelled.
 
 `DiskArbitrationStatus.busy` MUST equal `kDAReturnBusy`; a VaultSystem test asserts it, since VaultKit does not import DiskArbitration.
 

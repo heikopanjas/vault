@@ -90,13 +90,13 @@ Before writing Swift code, load the `swift-coding-conventions` and `swift-concur
 - [x] Tests: 11.5.3 and 11.5.4, including that the passphrase reaches the runner
 - [x] Exit check
 
-### Step 6: Detacher and Vault facade (spec 5.2, 11.5 cases 5–6)
+### Step 6: Detacher and Vault facade (spec 5.2, 11.5 cases 5–6) — done 2026-11-29
 
-- [ ] `Sources/VaultKit/DiskArbitrationStatus.swift` (`busy`) and `Sources/VaultKit/Detacher.swift`: unmount (when there is a `volumeDisk`) then eject, racing `clock.sleep(until:)` in a task group; busy gives `busy(holders)`, leaving out the own PID, naming PIDs with `?` as a fallback and sorting by PID; another dissent gives `diskArbitration`; the timeout gives `timedOut`
-- [ ] `Sources/VaultKit/Vault.swift`: `imageExists`, `attachedImage` (match by resolved path), `create` (an existing image gives `imageExists`), `attach` (a missing image gives `notFound`; creates `mountPoint` first), `restrictMountPoint` (mode 700), `detach`; `FileSystemError` becomes `io`
-- [ ] Extend `InMemoryFileSystem` with symlink resolution and injectable failures
-- [ ] Tests: 11.5.5 and 11.5.6, including the hanging arbitrator with `ManualClock`
-- [ ] Exit check
+- [x] `Sources/VaultKit/DiskArbitrationStatus.swift` (`busy`) and `Sources/VaultKit/Detacher.swift`: unmount (when there is a `volumeDisk`) then eject, racing `clock.sleep(until:)` in a task group; busy gives `busy(holders)`, leaving out the own PID, naming PIDs with `?` as a fallback and sorting by PID; another dissent gives `diskArbitration`; the timeout gives `timedOut`
+- [x] `Sources/VaultKit/Vault.swift`: `imageExists`, `attachedImage` (match by resolved path), `create` (an existing image gives `imageExists`), `attach` (a missing image gives `notFound`; creates `mountPoint` first), `restrictMountPoint` (mode 700), `detach`; `FileSystemError` becomes `io`
+- [x] Extend `InMemoryFileSystem` with symlink resolution and injectable failures (done in step 2); add `FakeDiskImages` to TestSupport
+- [x] Tests: 11.5.5 and 11.5.6, including the hanging arbitrator with `ManualClock`
+- [x] Exit check
 
 ### Step 7: Policy, status texts, notifier (spec 5.2, 7.6, 8.3, 11.5 cases 7–9)
 
@@ -237,6 +237,7 @@ Written once the MVP is done (phases 1 to 7 complete: agent and CLI working, int
 | Risk | Where | Mitigation |
 | --- | --- | --- |
 | Racing task groups (Detacher, AgentClient) leave regions uncovered | Steps 6, 12 | Drive both outcomes with `ManualClock` and a hanging fake |
+| A DiskArbitration call that ignores cancellation keeps the Detacher waiting after its timeout, because a task group awaits every child | Step 9 | `SystemDiskArbitration.unmount` and `eject` resume their continuation when the calling task is cancelled (`withTaskCancellationHandler`), so the timeout in `Detacher` really ends the wait |
 | DiskArbitration and IOKit callbacks are hard to cover | Step 9 | Keep callbacks as one-line forwards into testable internal methods, as 5.3 describes |
 | The Swift XPC API differs from the 5.6 listing in a later SDK | Step 13 | Make only API-forced changes, add no logic, log them in `UPDATES.md` |
 | Other `~Copyable` limits around `Passphrase` (closures, task groups, actor calls) | Steps 3–12 | Keep every passphrase path synchronous or `borrowing`; never wrap it in an optional or a `Sendable` box |

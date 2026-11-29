@@ -4,6 +4,16 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.6.0, step 6 detacher and vault 16:23)
+
+- added Detacher: unmount then eject raced against a WallClock deadline in a task group, busy mapped to the holding processes without the own PID, sorted, unnamed shown as a question mark
+- added the Vault facade with symlink-aware image matching, mount point creation and mode 700
+- added DiskArbitrationStatus.busy, an internal Date plus Duration helper, and FakeDiskImages in TestSupport
+- spec and plan now require SystemDiskArbitration to return when its task is cancelled, since a task group waits for every child and the timeout would otherwise not end the wait
+- 24 new tests cover spec 11.5 cases 5 and 6, 20 repeated runs without flakes; VaultKit stays at 100% coverage
+- rationale: plan step 6
+- version bump: 0.5.0 to 0.6.0 (MINOR - new public API Detacher, Vault, DiskArbitrationStatus)
+
 ### 2026-11-29 (v0.5.0, step 5 disk images 16:20)
 
 - added AttachedImage, the DiskImages protocol and HdiutilDiskImages with the exact hdiutil argument lists and result mapping
