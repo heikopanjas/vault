@@ -14,7 +14,7 @@ Each step has the same exit check, taken from spec section 12:
 
 A step that misses the gate is not done, and the next step does not start. Filtered runs (`./build.sh test --filter …`) are fine while working but never count.
 
-Before writing Swift code, load the `swift-coding-conventions` and `swift-concurrency-pro` skills. When a step is done, stop for the user to review and commit. Agent code reviews run periodically, not after each phase or step.
+Before writing Swift code, load the `swift-coding-conventions` and `swift-concurrency-pro` skills. When a step is done, commit it and continue with the next step. Agent code reviews run periodically, not after each phase or step.
 
 ## Rules that apply to every step
 
@@ -52,17 +52,17 @@ Before writing Swift code, load the `swift-coding-conventions` and `swift-concur
 
 ## Phase 2 — VaultKit foundations
 
-### Step 2: TestSupport skeleton and configuration (spec 4, 5.2, 11.5 cases 1–2)
+### Step 2: TestSupport skeleton and configuration (spec 4, 5.2, 11.5 cases 1–2) — done 2026-11-29
 
-- [ ] `Tests/TestSupport/InMemoryFileSystem.swift` (the configuration loader needs `FileSystem`; write `Ports/FileSystem.swift` and `Ports/FileSystemError.swift` now)
-- [ ] `Sources/VaultKit/VaultConfiguration.swift` and `Sources/VaultKit/ConfigurationError.swift`:
-  - [ ] `VaultConfiguration` with `defaults(home:)`, `fileURL(environment:home:)` (honors `VAULT_CONFIG`), `load(environment:fileSystem:allowTestKeys:)`, `parse(_:home:allowTestKeys:)`
-  - [ ] parsing: `key = value`, trimming, `#` comments, blank lines, `~/` expansion
-  - [ ] keys `image`, `mount`, `timeout` (1–1440 min), `test_timeout_seconds` and `test_retry_seconds` (1–3600 s, only with `allowTestKeys`)
-  - [ ] errors: unknown key, duplicate key, missing `=`, empty value, relative path, `image` without `.sparsebundle`, non-integer or out-of-range number, unreadable file, non-UTF-8 file
-  - [ ] `ConfigurationError` with `line: Int?`, `message`, and `description` rendered as `vault.conf line <n>: …` or `vault.conf: …`
-- [ ] `Tests/VaultKitTests/VaultConfigurationTests.swift` and `ConfigurationErrorTests.swift`: every case in 11.5.1 and 11.5.2, including `timeout` values `0`, `-5`, `abc`, `1.5`, `1441`
-- [ ] Exit check
+- [x] `Tests/TestSupport/InMemoryFileSystem.swift` (the configuration loader needs `FileSystem`; write `Ports/FileSystem.swift` and `Ports/FileSystemError.swift` now)
+- [x] `Sources/VaultKit/VaultConfiguration.swift` and `Sources/VaultKit/ConfigurationError.swift`:
+  - [x] `VaultConfiguration` with `defaults(home:)`, `fileURL(environment:home:)` (honors `VAULT_CONFIG`), `load(environment:fileSystem:allowTestKeys:)`, `parse(_:home:allowTestKeys:)`
+  - [x] parsing: `key = value`, trimming, `#` comments, blank lines, `~/` expansion
+  - [x] keys `image`, `mount`, `timeout` (1–1440 min), `test_timeout_seconds` and `test_retry_seconds` (1–3600 s, only with `allowTestKeys`)
+  - [x] errors: unknown key, duplicate key, missing `=`, empty value, relative path, `image` without `.sparsebundle`, non-integer or out-of-range number, unreadable file, non-UTF-8 file
+  - [x] `ConfigurationError` with `line: Int?`, `message`, and `description` rendered as `vault.conf line <n>: …` or `vault.conf: …`
+- [x] `Tests/VaultKitTests/VaultConfigurationTests.swift` and `ConfigurationErrorTests.swift`: every case in 11.5.1 and 11.5.2, including `timeout` values `0`, `-5`, `abc`, `1.5`, `1441`
+- [x] Exit check
 
 ### Step 3: Passphrase and errors (spec 5.2, 11.5 case 11)
 

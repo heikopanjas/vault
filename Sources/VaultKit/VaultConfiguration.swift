@@ -1,1 +1,174 @@
-// Implemented in step 2 of docs/IMPLEMENTATION_PLAN.md.
+import Foundation
+
+/// The settings shared by `vault-agent` and the `vault` CLI, read from `vault.conf` (spec section 4).
+public struct VaultConfiguration: Sendable, Equatable {
+    /// A setting in `vault.conf`. Keys starting with `test_` exist only when test keys are allowed.
+    private enum Key: String {
+        case image
+        case mount
+        case timeout
+        case testTimeoutSeconds = "test_timeout_seconds"
+        case testRetrySeconds = "test_retry_seconds"
+    }
+
+    private static let defaultTimeoutMinutes = 15
+    private static let defaultBusyRetrySeconds = 60
+    private static let timeoutMinutesRange = 1 ... 1440
+    private static let testSecondsRange = 1 ... 3600
+
+    /// The sparse bundle, absolute and with `~` expanded.
+    public var imageURL: URL
+    /// The mount point, or `nil` to let macOS choose one.
+    public var mountPoint: URL?
+    /// The session length: `timeout`, or `test_timeout_seconds` when test keys are allowed.
+    public var timeout: Duration
+    /// The wait before a busy close is retried: 60 s, or `test_retry_seconds` when test keys are allowed.
+    public var busyRetryInterval: Duration
+
+    public init(imageURL: URL, mountPoint: URL?, timeout: Duration, busyRetryInterval: Duration) {
+        self.imageURL = imageURL
+        self.mountPoint = mountPoint
+        self.timeout = timeout
+        self.busyRetryInterval = busyRetryInterval
+    }
+
+    /// The configuration used when `vault.conf` does not exist.
+    public static func defaults(home: URL) -> VaultConfiguration {
+        return VaultConfiguration(
+            imageURL: home.appending(path: "Vault.sparsebundle"),
+            mountPoint: nil,
+            timeout: .seconds(Self.defaultTimeoutMinutes * 60),
+            busyRetryInterval: .seconds(Self.defaultBusyRetrySeconds)
+        )
+    }
+
+    /// The location of `vault.conf`: `VAULT_CONFIG` when set and non-empty, else `~/.config/vault/vault.conf`.
+    public static func fileURL(environment: [String: String], home: URL) -> URL {
+        if let override = environment["VAULT_CONFIG"] {
+            if override.isEmpty == false {
+                return URL(filePath: override)
+            }
+        }
+        return home.appending(path: ".config/vault/vault.conf")
+    }
+
+    /// Reads and parses `vault.conf`; a missing file gives the defaults.
+    public static func load(environment: [String: String], fileSystem: any FileSystem, allowTestKeys: Bool) throws(ConfigurationError) -> VaultConfiguration {
+        let home = fileSystem.homeDirectory
+        let url = Self.fileURL(environment: environment, home: home)
+        if fileSystem.fileExists(at: url) == false {
+            return Self.defaults(home: home)
+        }
+        let data: Data
+        do {
+            data = try fileSystem.readFile(at: url)
+        }
+        catch {
+            throw ConfigurationError(line: nil, message: "cannot read \(url.path(percentEncoded: false)): \(error.message)")
+        }
+        if let text = String(data: data, encoding: .utf8) {
+            return try Self.parse(text, home: home, allowTestKeys: allowTestKeys)
+        }
+        throw ConfigurationError(line: nil, message: "\(url.path(percentEncoded: false)) is not valid UTF-8")
+    }
+
+    /// Parses the text of `vault.conf`. Fails on the first invalid line.
+    public static func parse(_ text: String, home: URL, allowTestKeys: Bool) throws(ConfigurationError) -> VaultConfiguration {
+        var configuration = Self.defaults(home: home)
+        var testTimeout: Duration?
+        var firstLines: [Key: Int] = [:]
+        for (index, rawLine) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
+            let lineNumber = index + 1
+            let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+            if line.isEmpty == true {
+                continue
+            }
+            if line.hasPrefix("#") == true {
+                continue
+            }
+            let (key, value) = try Self.setting(in: line, lineNumber: lineNumber, allowTestKeys: allowTestKeys)
+            if let firstLine = firstLines[key] {
+                throw ConfigurationError(line: lineNumber, message: "\(key.rawValue) is already set on line \(firstLine)")
+            }
+            firstLines[key] = lineNumber
+            switch key {
+                case .image:
+                    configuration.imageURL = try Self.imageURL(from: value, lineNumber: lineNumber, home: home)
+                case .mount:
+                    configuration.mountPoint = try Self.absoluteURL(from: value, key: key, lineNumber: lineNumber, home: home)
+                case .timeout:
+                    let minutes = try Self.integer(from: value, key: key, lineNumber: lineNumber, range: Self.timeoutMinutesRange)
+                    configuration.timeout = .seconds(minutes * 60)
+                case .testTimeoutSeconds:
+                    let seconds = try Self.integer(from: value, key: key, lineNumber: lineNumber, range: Self.testSecondsRange)
+                    testTimeout = .seconds(seconds)
+                case .testRetrySeconds:
+                    let seconds = try Self.integer(from: value, key: key, lineNumber: lineNumber, range: Self.testSecondsRange)
+                    configuration.busyRetryInterval = .seconds(seconds)
+            }
+        }
+        // test_timeout_seconds replaces timeout wherever either appears in the file.
+        if let testTimeout {
+            configuration.timeout = testTimeout
+        }
+        return configuration
+    }
+
+    /// Splits a non-blank, non-comment line into a known key and its non-empty value.
+    private static func setting(in line: String, lineNumber: Int, allowTestKeys: Bool) throws(ConfigurationError) -> (Key, String) {
+        guard let separator = line.firstIndex(of: "=") else {
+            throw ConfigurationError(line: lineNumber, message: "expected a line of the form key = value")
+        }
+        let name = line[..<separator].trimmingCharacters(in: .whitespaces)
+        let value = line[line.index(after: separator)...].trimmingCharacters(in: .whitespaces)
+        guard let key = Self.key(named: name, allowTestKeys: allowTestKeys) else {
+            throw ConfigurationError(line: lineNumber, message: "unknown key \"\(name)\"")
+        }
+        if value.isEmpty == true {
+            throw ConfigurationError(line: lineNumber, message: "\(name) has no value")
+        }
+        return (key, value)
+    }
+
+    private static func key(named name: String, allowTestKeys: Bool) -> Key? {
+        guard let key = Key(rawValue: name) else {
+            return nil
+        }
+        if key.rawValue.hasPrefix("test_") == true {
+            if allowTestKeys == false {
+                return nil
+            }
+        }
+        return key
+    }
+
+    private static func imageURL(from value: String, lineNumber: Int, home: URL) throws(ConfigurationError) -> URL {
+        let url = try Self.absoluteURL(from: value, key: .image, lineNumber: lineNumber, home: home)
+        if value.hasSuffix(".sparsebundle") == false {
+            throw ConfigurationError(line: lineNumber, message: "image must end in .sparsebundle")
+        }
+        return url
+    }
+
+    /// Expands a leading `~/` to the home directory and requires an absolute path.
+    private static func absoluteURL(from value: String, key: Key, lineNumber: Int, home: URL) throws(ConfigurationError) -> URL {
+        if value.hasPrefix("~/") == true {
+            return home.appending(path: String(value.dropFirst(2)))
+        }
+        if value.hasPrefix("/") == false {
+            throw ConfigurationError(line: lineNumber, message: "\(key.rawValue) must be an absolute path or start with ~/")
+        }
+        return URL(filePath: value)
+    }
+
+    private static func integer(from value: String, key: Key, lineNumber: Int, range: ClosedRange<Int>) throws(ConfigurationError) -> Int {
+        let error = ConfigurationError(line: lineNumber, message: "\(key.rawValue) must be an integer from \(range.lowerBound) to \(range.upperBound)")
+        guard let number = Int(value) else {
+            throw error
+        }
+        guard range.contains(number) == true else {
+            throw error
+        }
+        return number
+    }
+}

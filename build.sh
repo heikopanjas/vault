@@ -106,7 +106,7 @@ coverage_gate() {
     check_exempt_dir Sources/vault main.swift XPCAgentTransport.swift
     check_exempt_dir Sources/vault-agent main.swift XPCAgentListener.swift
 
-    local bin profdata bundle report target misses
+    local bin profdata bundle report measured target misses
     local objects=()
     bin="$(swift build --show-bin-path)"
     profdata="$bin/codecov/default.profdata"
@@ -122,11 +122,15 @@ coverage_gate() {
         -show-region-summary=true -show-branch-summary=false -use-color=false)"
     echo "$report"
 
-    # A measured target with executable code must show up in the report;
-    # otherwise its code never ran inside the test process.
+    # A measured target with executable code must show up in the coverage
+    # data; otherwise its code never ran inside the test process. The report
+    # strips the common path prefix, so the check reads the full paths that
+    # llvm-cov export prints.
+    measured="$(xcrun llvm-cov export -summary-only "${objects[@]}" -instr-profile="$profdata" \
+        -ignore-filename-regex="$COVERAGE_IGNORE" | grep -o '"filename":"[^"]*"' || true)"
     for target in $MEASURED_TARGETS; do
         if grep -rqwE '(func|init)' "Sources/$target" 2>/dev/null; then
-            grep -q "$target/" <<<"$report" || die "coverage gate failed: no coverage data for $target"
+            grep -q "/Sources/$target/" <<<"$measured" || die "coverage gate failed: no coverage data for $target"
         fi
     done
 

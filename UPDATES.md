@@ -4,6 +4,21 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.2.0, automatic commits 16:12)
+
+- agents now commit each completed step and other finished changes without asking, and continue with the next step; pushing still needs a request
+- rationale: user decision; replaces the earlier rule to never commit automatically
+- version bump: none, documentation only
+
+### 2026-11-29 (v0.2.0, step 2 configuration 16:10)
+
+- added VaultConfiguration and ConfigurationError in VaultKit, the FileSystem port with FileSystemError, and InMemoryFileSystem in TestSupport
+- 19 tests cover spec 11.5 cases 1 and 2, with 100% coverage of VaultKit
+- the configuration error messages and the empty VAULT_CONFIG rule are now written into spec section 4, so the spec stays binding
+- fixed the build.sh coverage gate: llvm-cov report strips the common path prefix, so with only VaultKit measured the target check never matched; it now reads the full paths from llvm-cov export. script and spec copy kept identical, the 100% threshold is unchanged
+- rationale: plan step 2; the gate fix was needed for any step where a single target holds all measured code
+- version bump: 0.1.1 to 0.2.0 (MINOR - new public API VaultConfiguration and ConfigurationError)
+
 ### 2026-11-29 (v0.1.1, line length 187 16:04)
 
 - swift format lineLength set to 187 in .swift-format, the spec and AGENTS.md

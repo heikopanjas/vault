@@ -1,6 +1,6 @@
 # Project Instructions for AI Coding Agents
 
-**Last updated:** 2026-11-29 16:04 CET
+**Last updated:** 2026-11-29 16:12 CET
 
 <!-- {preamble} -->
 
@@ -102,7 +102,7 @@ When initializing a session or analyzing the workspace, refer to instruction fil
 
 ### Development Guidelines
 
-- Track progress in `docs/IMPLEMENTATION_PLAN.md`: tick each task as it is done and each step only when its exit check passes; stop after every step for user review
+- Track progress in `docs/IMPLEMENTATION_PLAN.md`: tick each task as it is done and each step only when its exit check passes; commit each completed step and continue with the next one
 - Follow the implementation order in spec section 12. A step is done only when `./build.sh build`, `./build.sh lint` and `./build.sh test` (including the coverage gate) all pass; no step starts before the previous one is done
 - One top-level type per Swift file, named after the type, as the `swift-coding-conventions` skill requires; nested types stay with their parent. The spec's layout in section 3 follows this rule, so its file names are binding. New files may be added to the four libraries and to `Tests/`; the exempt directories `Sources/vault` and `Sources/vault-agent` hold exactly their two listed files, at most 60 lines each
 - VaultKit decides, VaultSystem does, the cores wire, the executables only connect XPC. A new kind of side effect gets a new port, never a direct system call from VaultKit or a core
@@ -117,7 +117,7 @@ When initializing a session or analyzing the workspace, refer to instruction fil
 ### Security & Safety
 
 - Never include API keys, tokens, or credentials in code
-- Always require explicit human confirmation before commits
+- Commit only work whose exit check passes (build, lint, test with the coverage gate)
 - Maintain conventional commit message standards
 - Keep change history transparent through commit messages
 - The passphrase exists only in a `Passphrase` value, the raw `secret` bytes of the `open` packet (zeroed by every holder), and the stdin pipe to `hdiutil`. Never in a `String`, argv, the environment, a file, a log, a crash message or the Keychain
@@ -159,7 +159,7 @@ In this project, always build, test, lint and install through `./build.sh` (`bui
 
 ## Commit Protocol
 
-- **NEVER commit automatically** — always wait for explicit user confirmation
+- **Commit automatically** (authorized by the user on 2026-11-29): commit each completed plan step, and any other finished change, without asking. Never push without being asked
 - The default branch is `develop` (remote `origin`, `git@github.com:heikopanjas/vault.git`); commit there unless the user names another branch
 - Stage changes, write a conventional commits message (max 50-char subject, 72-char body lines), then commit
 - Load the `git-workflow` skill for the full message format, character limits, and examples before committing

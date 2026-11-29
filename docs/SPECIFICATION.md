@@ -178,7 +178,7 @@ The file names above are binding. Every Swift file holds exactly one top-level t
 
 All settings live in one plain-text file read by both the agent and the CLI. There are no environment-variable overrides of individual settings.
 
-**Location.** `~/.config/vault/vault.conf`. The environment variable `VAULT_CONFIG` replaces this path with an absolute path; tests use it. A missing file means all defaults; a missing directory is not an error. vault never writes this file.
+**Location.** `~/.config/vault/vault.conf`. The environment variable `VAULT_CONFIG`, when set and non-empty, replaces this path with an absolute path; tests use it. A missing file means all defaults; a missing directory is not an error. vault never writes this file.
 
 **Format.** UTF-8 text, one setting per line as `key = value`. Whitespace around the key, the `=` and the value is trimmed. A line whose first non-blank character is `#` is a comment; blank lines are ignored. Values are taken literally, with no quoting or escapes. A value starting with `~/` has `~` replaced by the user's home directory.
 
@@ -196,7 +196,19 @@ timeout = 20
 | `test_timeout_seconds` | Integer, seconds | unset | Debug builds only; replaces `timeout`. 1 to 3600 |
 | `test_retry_seconds` | Integer, seconds | unset | Debug builds only; replaces the 60 s busy retry. 1 to 3600 |
 
-**Errors.** Parsing fails on: an unknown key, a key given twice, a line without `=`, an empty value, a relative path, an `image` not ending in `.sparsebundle`, a non-integer or out-of-range number. In release builds the two `test_` keys are unknown keys. Each error carries the 1-based line number and a message, rendered as `vault.conf line 3: timeout must be an integer from 1 to 1440`.
+**Errors.** Parsing fails on: an unknown key, a key given twice, a line without `=`, an empty value, a relative path, an `image` not ending in `.sparsebundle`, a non-integer or out-of-range number. In release builds the two `test_` keys are unknown keys. Each error carries the 1-based line number and a message, rendered as `vault.conf line 3: timeout must be an integer from 1 to 1440`. The first invalid line is reported.
+
+| Error | Message |
+| --- | --- |
+| Line without `=` | `expected a line of the form key = value` |
+| Unknown key | `unknown key "<key>"` |
+| Empty value | `<key> has no value` |
+| Key given twice | `<key> is already set on line <n>` |
+| Relative path | `<key> must be an absolute path or start with ~/` |
+| `image` without `.sparsebundle` | `image must end in .sparsebundle` |
+| Bad number | `<key> must be an integer from <min> to <max>` |
+| Unreadable file (no line) | `cannot read <path>: <system message>` |
+| Not UTF-8 (no line) | `<path> is not valid UTF-8` |
 
 **When it is read.**
 
@@ -1024,7 +1036,7 @@ coverage_gate() {
     check_exempt_dir Sources/vault main.swift XPCAgentTransport.swift
     check_exempt_dir Sources/vault-agent main.swift XPCAgentListener.swift
 
-    local bin profdata bundle report target misses
+    local bin profdata bundle report measured target misses
     local objects=()
     bin="$(swift build --show-bin-path)"
     profdata="$bin/codecov/default.profdata"
@@ -1040,11 +1052,15 @@ coverage_gate() {
         -show-region-summary=true -show-branch-summary=false -use-color=false)"
     echo "$report"
 
-    # A measured target with executable code must show up in the report;
-    # otherwise its code never ran inside the test process.
+    # A measured target with executable code must show up in the coverage
+    # data; otherwise its code never ran inside the test process. The report
+    # strips the common path prefix, so the check reads the full paths that
+    # llvm-cov export prints.
+    measured="$(xcrun llvm-cov export -summary-only "${objects[@]}" -instr-profile="$profdata" \
+        -ignore-filename-regex="$COVERAGE_IGNORE" | grep -o '"filename":"[^"]*"' || true)"
     for target in $MEASURED_TARGETS; do
         if grep -rqwE '(func|init)' "Sources/$target" 2>/dev/null; then
-            grep -q "$target/" <<<"$report" || die "coverage gate failed: no coverage data for $target"
+            grep -q "/Sources/$target/" <<<"$measured" || die "coverage gate failed: no coverage data for $target"
         fi
     done
 
