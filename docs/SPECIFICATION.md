@@ -113,7 +113,7 @@ vault/
 │   │   ├── SystemDiskArbitration.swift
 │   │   ├── DiskArbitrationSession.swift     internal actor owning the DASession
 │   │   ├── DiskEventForwarder.swift         internal, DA notification callbacks
-│   │   ├── DiskOperationCompletion.swift    internal, one result per unmount or eject
+│   │   ├── FirstResult.swift                first of several racing results wins
 │   │   ├── SystemProcessInspector.swift
 │   │   ├── SystemPowerEvents.swift
 │   │   ├── PowerChangeAcknowledgement.swift internal, allows one sleep once
@@ -136,6 +136,7 @@ vault/
 │   │   ├── VaultCommand.swift               the root ParsableCommand
 │   │   ├── VaultSubcommand.swift            internal protocol of the four commands
 │   │   ├── CLIContext.swift                 injected ports and output
+│   │   ├── CLIReport.swift                  internal, the messages and exit codes of 8.4
 │   │   ├── AgentClient.swift                request/reply with timeout over AgentTransport
 │   │   ├── InitCommand.swift
 │   │   ├── OpenCommand.swift
@@ -570,6 +571,8 @@ public struct CLIContext: Sendable {
     public var runner: any ProcessRunning
     public var fileSystem: any FileSystem
     public var clock: any WallClock
+    public var arbitrator: any DiskArbitrating           // for the detach at the end of init
+    public var inspector: any ProcessInspecting
     public var isInteractive: Bool                       // stdin is a terminal
     public var terminalReader: any PassphraseReading
     public var stdinReader: any PassphraseReading
@@ -591,7 +594,12 @@ public struct AgentClient: Sendable {
 }
 ```
 
-`VaultCLI.run` parses with `VaultCommand.parseAsRoot(arguments)` and never calls ArgumentParser's `main()` or `exit`. A parse error or help request is printed with `VaultCommand.fullMessage(for:)`: to stdout for exit code 0, to stderr otherwise. The exit code comes from `VaultCommand.exitCode(for:)`. Each subcommand conforms to an internal `VaultSubcommand` protocol with `execute(in: CLIContext) async -> Int32`. A parse result that is the root command itself (no arguments) prints the help text and returns 0. `AgentClient` races each exchange against `clock.sleep` for the timeout and zeroes its copy of the secret after the exchange.
+`init` detaches the image it attached, through `Vault.detach`, so the context carries a disk arbitrator and a process inspector; `live` uses the VaultSystem adapters. `AgentClient` races the exchange and the timeout through VaultSystem's `FirstResult`, which returns the first result without waiting for the other, because an XPC exchange cannot be cancelled. `init` runs `sudo mdutil` only when the attached volume is mounted; when `restrictMountPoint` fails, it detaches the image again before reporting the error.
+
+```swift
+```
+
+`VaultCLI.run` parses with `VaultCommand.parseAsRoot(arguments)` and never calls ArgumentParser's `main()` or `exit`. A parse error or help request is printed with `VaultCommand.fullMessage(for:)`: to stdout for exit code 0, to stderr otherwise. The exit code comes from `VaultCommand.exitCode(for:)`. Each subcommand conforms to an internal `VaultSubcommand` protocol with `execute(in: CLIContext) async -> Int32`. A parse result that is the root command itself (no arguments) prints the help text and returns 0. `AgentClient` races each exchange against `clock.sleep` for the timeout and zeroes its copy of the secret after the exchange. A busy failure lists one holder per line as two spaces, the PID, one space and the name. A reply that does not fit the request (for example `closed` to `status`) is reported as `vault: internal error: unexpected reply …`, exit 1.
 
 ### 5.6 Exempt executables
 
@@ -700,7 +708,7 @@ The timeout, error messages and exit codes for an unreachable agent all live in 
 XPC carries exactly one type, `AgentPacket`, in both directions. All encoding, decoding and versioning happens in VaultKit's `AgentWire`, so it is measured; the XPC adapters only move packets. The passphrase never goes into JSON: it travels as raw bytes in `secret`, so no base64 `String` of it ever exists.
 
 ```swift
-public enum VaultKitInfo { public static let version = "0.11.0" }   // the project version, kept current
+public enum VaultKitInfo { public static let version = "0.12.0" }   // the project version, kept current
 
 public enum AgentProtocol {
     public static let version = 1

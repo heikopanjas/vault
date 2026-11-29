@@ -40,20 +40,20 @@ actor DiskArbitrationSession {
         guard let disk = self.session.flatMap({ self.makeDisk($0, bsdName) }) else {
             return .dissented(status: Self.badArgument)
         }
-        let completion = DiskOperationCompletion()
+        let result = FirstResult<DiskOperationResult>()
+        // The operation starts inside the handler, so a caller cancelled beforehand gets `cancelled` first.
         return await withTaskCancellationHandler {
-            return await withCheckedContinuation { (continuation: CheckedContinuation<DiskOperationResult, Never>) in
-                completion.wait(with: continuation)
-                let context = Unmanaged.passRetained(completion).toOpaque()
-                switch operation {
-                    case .unmount:
-                        DADiskUnmount(disk, DADiskUnmountOptions(kDADiskUnmountOptionDefault), Self.finished, context)
-                    case .eject:
-                        DADiskEject(disk, DADiskEjectOptions(kDADiskEjectOptionDefault), Self.finished, context)
-                }
+            // Retained for the DiskArbitration callback, which releases it.
+            let context = Unmanaged.passRetained(result).toOpaque()
+            switch operation {
+                case .unmount:
+                    DADiskUnmount(disk, DADiskUnmountOptions(kDADiskUnmountOptionDefault), Self.finished, context)
+                case .eject:
+                    DADiskEject(disk, DADiskEjectOptions(kDADiskEjectOptionDefault), Self.finished, context)
             }
+            return await result.value()
         } onCancel: {
-            completion.finish(.dissented(status: Self.cancelled))
+            result.offer(.dissented(status: Self.cancelled))
         }
     }
 
@@ -69,7 +69,7 @@ actor DiskArbitrationSession {
         else {
             result = .success
         }
-        context.map { Unmanaged<DiskOperationCompletion>.fromOpaque($0).takeRetainedValue().finish(result) }
+        context.map { Unmanaged<FirstResult<DiskOperationResult>>.fromOpaque($0).takeRetainedValue().offer(result) }
     }
 
     private static let descriptionChanged: DADiskDescriptionChangedCallback = { disk, _, context in

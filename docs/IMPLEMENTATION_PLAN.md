@@ -168,17 +168,17 @@ Each adapter gets its system test exactly as in the 5.3 table, followed by a gat
 
 ## Phase 6 — CLI core
 
-### Step 12: VaultCLICore (spec 5.5, 8, 11.8)
+### Step 12: VaultCLICore (spec 5.5, 8, 11.8) — done 2026-11-29
 
-- [ ] `CLIContext.swift`: the context struct and `live(transport:allowTestKeys:)`, which uses the VaultSystem readers, `Terminal.isInteractive`, real stdout and stderr, and `umask`
-- [ ] `AgentClient.swift`: two `send` methods, without and with `passphrase: borrowing Passphrase`; races the exchange against `clock.sleep` (60 s), zeroes its secret copy, and treats an empty `json` reply as `malformed reply`
-- [ ] `VaultCLI.swift`, `VaultCommand.swift` (abstract, version, four subcommands), `VaultSubcommand.swift`: `parseAsRoot`, help to stdout with exit 0, errors to stderr with ArgumentParser's exit codes (usage gives 64), no arguments prints help. Map `AgentFailure` and transport errors to the messages and exit codes of 8.4
-- [ ] `InitCommand.swift`: the 7 steps of 8.2, local through VaultKit, including the `sudo -n` choice and the Spotlight warning
-- [ ] `OpenCommand.swift`: status, then extend or prompt and open; retries with a prompt on `notOpen`; prints only the mount point to stdout
-- [ ] `CloseCommand.swift`, `StatusCommand.swift`
-- [ ] Every `execute` calls `setUmask(0o077)` first
-- [ ] Tests: 11.8.1 to 11.8.5, including the end-to-end run over `LoopbackTransport` (add it to TestSupport) with a `ThrowawayImage`
-- [ ] Exit check
+- [x] `CLIContext.swift`: the context struct and `live(transport:allowTestKeys:)`, which uses the VaultSystem readers, `Terminal.isInteractive`, real stdout and stderr, and `umask`
+- [x] `AgentClient.swift`: two `send` methods, without and with `passphrase: borrowing Passphrase`; races the exchange against `clock.sleep` (60 s), zeroes its secret copy, and treats an empty `json` reply as `malformed reply`
+- [x] `VaultCLI.swift`, `VaultCommand.swift` (abstract, version, four subcommands), `VaultSubcommand.swift`: `parseAsRoot`, help to stdout with exit 0, errors to stderr with ArgumentParser's exit codes (usage gives 64), no arguments prints help. Map `AgentFailure` and transport errors to the messages and exit codes of 8.4
+- [x] `InitCommand.swift`: the 7 steps of 8.2, local through VaultKit, including the `sudo -n` choice and the Spotlight warning
+- [x] `OpenCommand.swift`: status, then extend or prompt and open; retries with a prompt on `notOpen`; prints only the mount point to stdout
+- [x] `CloseCommand.swift`, `StatusCommand.swift`
+- [x] Every `execute` calls `setUmask(0o077)` first
+- [x] Tests: 11.8.1 to 11.8.5, including the end-to-end run over `LoopbackTransport` (add it to TestSupport) with a `ThrowawayImage`
+- [x] Exit check
 
 ---
 

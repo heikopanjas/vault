@@ -4,6 +4,18 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.12.0, step 12 cli core 17:49)
+
+- added VaultCLICore: CLIContext with live, AgentClient, VaultCLI over ArgumentParser without exit, VaultCommand, VaultSubcommand, CLIReport with every message of spec 8.4, and the init, open, close and status commands
+- CLIContext gained a disk arbitrator and a process inspector, since init detaches through Vault.detach; recorded in spec 5.5
+- generalized the DiskArbitration completion into a public FirstResult in VaultSystem, now used by the DiskArbitration session and by AgentClient, so neither waits for a call that cannot be cancelled
+- the DiskArbitration operation starts inside its cancellation handler again, after the refactor briefly made the cancelled result race a fast callback
+- added FakeAgentTransport and LoopbackTransport to TestSupport and an onRun hook to FakeProcessRunner
+- 43 new tests cover spec 11.8 cases 1 to 5, including init, open, status and close end to end over LoopbackTransport on a real image
+- all four libraries at 100% coverage, three repeated full runs pass the gate
+- rationale: plan step 12, end of phase 6
+- version bump: 0.11.0 to 0.12.0 (MINOR - new public CLI API)
+
 ### 2026-11-29 (v0.11.0, step 11 handler and runtime 17:40)
 
 - added AgentRequestHandler: decode, service, encode, with the reply-encoding fallbacks of spec 6 and its own secret copy zeroed on every path

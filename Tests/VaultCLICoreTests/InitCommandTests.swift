@@ -1,0 +1,131 @@
+import Foundation
+import TestSupport
+import Testing
+import VaultKit
+
+@Suite struct InitCommandTests {
+    private static let mountPoint = "/Users/tester/mnt"
+
+    /// The plist `hdiutil attach` prints for the new image.
+    private static func attachPlist(mounted: Bool = true) throws -> String {
+        var volume: [String: String] = ["dev-entry": "/dev/disk9s1"]
+        if mounted == true {
+            volume["mount-point"] = Self.mountPoint
+        }
+        let data = try PropertyListSerialization.data(fromPropertyList: ["system-entities": [["dev-entry": "/dev/disk8"], volume]], format: .xml, options: 0)
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    /// A fixture whose fake `hdiutil create` makes the image file, so the attach that follows finds it.
+    private static func fixture(interactive: Bool = false, passphrases: [String] = ["test-passphrase", "test-passphrase"]) throws -> CLIFixture {
+        let fixture = CLIFixture(interactive: interactive, passphrases: passphrases)
+        let fileSystem = fixture.fileSystem
+        fixture.runner.onRun { call in
+            if call.arguments.first == "create" {
+                fileSystem.addFile(at: CLIFixture.imageURL, text: "")
+            }
+        }
+        return fixture
+    }
+
+    /// Scripts create and attach to succeed, and `sudo mdutil` to exit with `spotlightStatus`.
+    private static func scriptSuccess(_ fixture: CLIFixture, spotlightStatus: Int32 = 0, mounted: Bool = true) throws -> Void {
+        fixture.runner.enqueue(status: 0)
+        try fixture.runner.enqueue(status: 0, stdout: Self.attachPlist(mounted: mounted))
+        fixture.runner.enqueue(status: spotlightStatus)
+    }
+
+    @Test func createsTheImage() async throws {
+        let fixture = try Self.fixture()
+        try Self.scriptSuccess(fixture)
+        #expect(await fixture.run("init") == 0)
+        #expect(fixture.stdout == "created /Users/tester/Vault.sparsebundle\n")
+        #expect(fixture.stderr.isEmpty == true)
+        #expect(fixture.prompts == ["New passphrase: ", "Repeat passphrase: "])
+        #expect(fixture.runner.calls.map(\.arguments.first) == ["create", "attach", "-n"])
+        #expect(fixture.runner.calls.last?.arguments == ["-n", "/usr/bin/mdutil", "-i", "off", Self.mountPoint])
+        #expect(fixture.fileSystem.permissions(at: URL(filePath: Self.mountPoint)) == 0o700)
+        #expect(fixture.arbitrator.calls == [.unmount("disk9s1"), .eject("disk8")])
+        #expect(fixture.umasks == [0o077])
+    }
+
+    @Test func interactiveSudoMayPrompt() async throws {
+        let fixture = try Self.fixture(interactive: true)
+        try Self.scriptSuccess(fixture)
+        #expect(await fixture.run("init") == 0)
+        #expect(fixture.runner.calls.last?.arguments == ["/usr/bin/mdutil", "-i", "off", Self.mountPoint])
+    }
+
+    @Test func failedSpotlightCommandOnlyWarns() async throws {
+        let fixture = try Self.fixture()
+        try Self.scriptSuccess(fixture, spotlightStatus: 1)
+        #expect(await fixture.run("init") == 0)
+        #expect(fixture.stderr == "vault: could not turn off Spotlight indexing; run: sudo mdutil -i off \"/Users/tester/mnt\"\n")
+    }
+
+    @Test func unmountedImageSkipsSpotlight() async throws {
+        let fixture = try Self.fixture()
+        try Self.scriptSuccess(fixture, mounted: false)
+        #expect(await fixture.run("init") == 0)
+        #expect(fixture.runner.calls.count == 2)
+    }
+
+    @Test func invalidConfigurationExitsWith78BeforeAnythingElse() async throws {
+        let fixture = try Self.fixture()
+        fixture.fileSystem.addFile(at: CLIFixture.configurationURL, text: "timeout = 0")
+        #expect(await fixture.run("init") == 78)
+        #expect(fixture.stderr == "vault: vault.conf line 1: timeout must be an integer from 1 to 1440\n")
+        #expect(fixture.umasks == [0o077])
+        #expect(fixture.prompts.isEmpty == true)
+    }
+
+    @Test func existingImageIsKept() async throws {
+        let fixture = try Self.fixture()
+        fixture.fileSystem.addFile(at: CLIFixture.imageURL, text: "")
+        #expect(await fixture.run("init") == 1)
+        #expect(fixture.stderr == "vault: /Users/tester/Vault.sparsebundle already exists\n")
+        #expect(fixture.runner.calls.isEmpty == true)
+    }
+
+    @Test func differentPassphrasesCreateNothing() async throws {
+        let fixture = try Self.fixture(passphrases: ["one", "two"])
+        #expect(await fixture.run("init") == 1)
+        #expect(fixture.stderr == "vault: passphrases do not match\n")
+        #expect(fixture.runner.calls.isEmpty == true)
+    }
+
+    @Test(arguments: [0, 1])
+    func unreadablePassphraseCreatesNothing(failingRead: Int) async throws {
+        var inputs: [Result<[UInt8], PassphraseInputError>] = [.success(Array("test-passphrase".utf8)), .success(Array("test-passphrase".utf8))]
+        inputs[failingRead] = .failure(.empty)
+        let fixture = CLIFixture(inputs: inputs)
+        #expect(await fixture.run("init") == 1)
+        #expect(fixture.stderr == "vault: empty passphrase\n")
+        #expect(fixture.runner.calls.isEmpty == true)
+    }
+
+    @Test func createFailureIsReported() async throws {
+        let fixture = try Self.fixture()
+        fixture.runner.enqueue(status: 1, stderr: "hdiutil: create failed - Permission denied\n")
+        #expect(await fixture.run("init") == 1)
+        #expect(fixture.stderr == "vault: hdiutil: hdiutil: create failed - Permission denied\n")
+    }
+
+    @Test func restrictFailureDetachesAgain() async throws {
+        let fixture = try Self.fixture()
+        try Self.scriptSuccess(fixture)
+        fixture.fileSystem.failSettingPermissions(at: URL(filePath: Self.mountPoint), message: "Operation not permitted")
+        #expect(await fixture.run("init") == 1)
+        #expect(fixture.stderr == "vault: internal error: Operation not permitted\n")
+        #expect(fixture.arbitrator.calls == [.unmount("disk9s1"), .eject("disk8")])
+    }
+
+    @Test func detachFailureIsReported() async throws {
+        let fixture = try Self.fixture()
+        try Self.scriptSuccess(fixture)
+        fixture.arbitrator.setEject(.result(.dissented(status: 42)), for: "disk8")
+        #expect(await fixture.run("init") == 1)
+        #expect(fixture.stderr == "vault: disk arbitration error 0x0000002a\n")
+        #expect(fixture.stdout.isEmpty == true)
+    }
+}
