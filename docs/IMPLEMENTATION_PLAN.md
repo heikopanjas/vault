@@ -209,13 +209,13 @@ Each adapter gets its system test exactly as in the 5.3 table, followed by a gat
 - [x] The user runs `./build.sh uninstall`: binaries, plist and job are gone; the image and configuration file are untouched
 - [x] Only the user runs these commands; the agent does not
 
-### Step 16: README (spec 9)
+### Step 16: README (spec 9) — done 2026-11-29
 
 Written once the MVP is done (phases 1 to 7 complete: agent and CLI working, integration tests and the coverage gate passing). No README or stub exists before that.
 
-- [ ] `README.md` covers every item in spec section 9: requirements; install and uninstall; the four commands with examples, including `cd "$(vault open)"`; every config key; when the vault closes automatically; backups (copy the image while closed); `hdiutil resize` and `hdiutil chpass` while closed; the Script Editor notification permission; the "Background Items Added" notice and Login Items location; `log stream --predicate 'subsystem == "com.panjas.vault"'`; `launchctl kickstart -k gui/$(id -u)/com.panjas.vault-agent`
-- [ ] Add a License section pointing to `LICENSE` (MIT)
-- [ ] Exit check
+- [x] `README.md` covers every item in spec section 9: requirements; install and uninstall; the four commands with examples, including `cd "$(vault open)"`; every config key; when the vault closes automatically; backups (copy the image while closed); `hdiutil resize` and `hdiutil chpass` while closed; the Script Editor notification permission; the "Background Items Added" notice and Login Items location; `log stream --predicate 'subsystem == "com.panjas.vault"'`; `launchctl kickstart -k gui/$(id -u)/com.panjas.vault-agent`
+- [x] Add a License section pointing to `LICENSE` (MIT)
+- [x] Exit check
 
 ### Acceptance (spec 13)
 
@@ -227,7 +227,7 @@ Written once the MVP is done (phases 1 to 7 complete: agent and CLI working, int
 - [ ] `grep -rnE '\.disabled|\.enabled\(if:|withKnownIssue' Tests` prints nothing
 - [ ] The exempt files match 5.6, apart from SDK-forced changes
 - [x] Install and uninstall verified (step 15)
-- [ ] The README is complete (step 16)
+- [x] The README is complete (step 16)
 - [ ] The user passes manual checks 1 to 5 from 11.10 (timeout, sleep, screen lock, logout, busy at sleep)
 
 ---

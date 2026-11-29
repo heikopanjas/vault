@@ -4,6 +4,12 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.14.1, step 16 readme 18:49)
+
+- wrote README.md with every item of spec section 9: requirements, install and uninstall with PREFIX, the four commands with examples including cd "$(vault open)", exit codes, every configuration key, when the vault closes on its own, backup, resize and passphrase change, the Script Editor notification permission, the Background Items notice, the log and restarting the agent, plus development notes and the MIT license
+- rationale: plan step 16, written after the MVP as the user asked
+- version bump: none, documentation only
+
 ### 2026-11-29 (v0.14.1, step 15 install verified 18:48)
 
 - the user ran ./build.sh install and ./build.sh uninstall by hand without a real vault image; afterwards no binaries, plist or job remain
