@@ -4,6 +4,12 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.1.0, default branch develop 15:45)
+
+- the default and working branch is now develop; main still exists
+- rationale: user decision; recorded in the AGENTS.md commit protocol so commits land on the right branch
+- version bump: none, documentation only
+
 ### 2026-11-29 (v0.1.0, toolchain 6.4, line length 167, review cadence 15:42)
 
 - swift-tools-version and toolchain set to 6.4 in the spec, AGENTS.md, the plan and the build.sh error message (script and spec copy kept identical)
