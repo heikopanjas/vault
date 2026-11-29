@@ -219,13 +219,13 @@ Written once the MVP is done (phases 1 to 7 complete: agent and CLI working, int
 
 ### Acceptance (spec 13)
 
-- [ ] `./build.sh test`: all green and `coverage gate passed: 100% of regions, functions and lines`
-- [ ] `./build.sh build` has zero warnings; `./build.sh lint` reports nothing
-- [ ] No leftover test images, `vault-test-*` directories or test agents
-- [ ] `grep -rnE 'OptionForce|"-force"|agentpass|"-keychain"' Sources` prints nothing
-- [ ] `grep -rnE '@unchecked|nonisolated\(unsafe\)|fatalError|preconditionFailure|assertionFailure|try!|readpassphrase|^#if' Sources/VaultKit Sources/VaultSystem Sources/VaultAgentCore Sources/VaultCLICore` prints nothing
-- [ ] `grep -rnE '\.disabled|\.enabled\(if:|withKnownIssue' Tests` prints nothing
-- [ ] The exempt files match 5.6, apart from SDK-forced changes
+- [x] `./build.sh test`: all green and `coverage gate passed: 100% of regions, functions and lines`
+- [x] `./build.sh build` has zero warnings; `./build.sh lint` reports nothing
+- [x] No leftover test images, `vault-test-*` directories or test agents
+- [x] `grep -rnE 'OptionForce|"-force"|agentpass|"-keychain"' Sources` prints nothing
+- [x] `grep -rnE '@unchecked|nonisolated\(unsafe\)|fatalError|preconditionFailure|assertionFailure|try!|readpassphrase|^#if' Sources/VaultKit Sources/VaultSystem Sources/VaultAgentCore Sources/VaultCLICore` prints nothing
+- [x] `grep -rnE '\.disabled|\.enabled\(if:|withKnownIssue' Tests` prints nothing
+- [x] The exempt files match 5.6, apart from SDK-forced changes (the listings now include the run-loop port fix)
 - [x] Install and uninstall verified (step 15)
 - [x] The README is complete (step 16)
 - [ ] The user passes manual checks 1 to 5 from 11.10 (timeout, sleep, screen lock, logout, busy at sleep)

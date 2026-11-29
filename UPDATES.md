@@ -4,6 +4,13 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.14.1, acceptance checks 18:51)
+
+- ran the automated acceptance criteria of spec 13 fresh: full test run with the gate at 100%, release build without warnings, clean lint, no leftover images, directories or test agents, all three forbidden-pattern greps empty, and the four exempt files identical to the spec listings
+- remaining before 1.0.0: the user's manual checks 1 to 5 of spec 11.10
+- rationale: close the acceptance checklist in the plan
+- version bump: none, no code changed
+
 ### 2026-11-29 (v0.14.1, step 16 readme 18:49)
 
 - wrote README.md with every item of spec section 9: requirements, install and uninstall with PREFIX, the four commands with examples including cd "$(vault open)", exit codes, every configuration key, when the vault closes on its own, backup, resize and passphrase change, the Script Editor notification permission, the Background Items notice, the log and restarting the agent, plus development notes and the MIT license
