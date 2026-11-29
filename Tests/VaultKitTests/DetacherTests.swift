@@ -18,8 +18,18 @@ import VaultKit
 
     private static let expectedHolders = [HoldingProcess(pid: 77, name: "?"), HoldingProcess(pid: 812, name: "Terminal"), HoldingProcess(pid: 901, name: "ssh")]
 
-    @Test func busyStatusMatchesDiskArbitration() {
+    @Test func busyStatusesMatchDiskArbitration() {
         #expect(DiskArbitrationStatus.busy == -119_930_878)
+        #expect(DiskArbitrationStatus.unixBusy == 49_168)
+        #expect(DiskArbitrationStatus.isBusy(42) == false)
+    }
+
+    @Test func unixBusyUnmountAlsoNamesTheHolders() async {
+        let arbitrator = FakeDiskArbitration()
+        arbitrator.setUnmount(.result(.dissented(status: DiskArbitrationStatus.unixBusy)), for: "disk9s1")
+        await #expect(throws: VaultError.busy(Self.expectedHolders)) {
+            try await Detacher(arbitrator: arbitrator, inspector: Self.inspector, clock: ManualClock()).detach(Self.mounted, timeout: .seconds(15))
+        }
     }
 
     @Test func unmountsTheVolumeThenEjectsTheWholeDisk() async throws {

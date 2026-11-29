@@ -128,7 +128,7 @@ Each adapter gets its system test exactly as in the 5.3 table, followed by a gat
 - [x] `SystemFileSystem`: every method on a temp directory, plus each failure
 - [x] `SystemClock`: `wallDeadline` timer; tests for 50 ms, a past deadline, cancellation
 - [x] `SystemProcessInspector`: `proc_listpidspath`, `proc_name`, `getpid`; tests with a held file on a throwaway volume, an unused path, `Int32.max`
-- [ ] `SystemDiskArbitration`: `DASession` on a private queue, unmount and eject, volume-path and disappeared callbacks bridged into one `AsyncStream`; tests for mount event, success, busy with a held file, `disk999`, unmount event yielding nothing. Also assert `DiskArbitrationStatus.busy == kDAReturnBusy`
+- [x] `SystemDiskArbitration`: `DASession` on a private queue, unmount and eject, volume-path and disappeared callbacks bridged into one `AsyncStream`; tests for mount event, success, busy with a held file, `disk999`, unmount event yielding nothing. Also assert `DiskArbitrationStatus.busy == kDAReturnBusy`
 - [x] `SystemSignalEvents`: `SIG_IGN` plus a `DispatchSource`; test with `SIGUSR2` and `raise`
 - [x] `SystemScreenLockEvents`: `DistributedNotificationCenter` with an injected, test-unique name
 - [ ] `SystemPowerEvents`: IOKit registration, `handle(messageType:argument:)` reachable from tests, idempotent `allow()`, injected `fallbackDelay` and an injected registration function that can fail

@@ -4,6 +4,16 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.8.0, step 9 disk arbitration and gate fix 17:05)
+
+- added SystemDiskArbitration: an internal actor owns the session, which is not Sendable; the C callbacks reach Swift through retained context objects, and each unmount or eject completes exactly once, from the callback or from cancellation of the caller
+- found with the system tests: an unmount refused because a file is held reports unix_err(EBUSY), 0xC010, not kDAReturnBusy; DiskArbitrationStatus now has unixBusy and isBusy, the Detacher treats both as busy, and the spec says so
+- the disk lookup is injected, since DADiskCreateFromBSDName returns nil only in theory (no name made it fail)
+- fixed a flaky coverage gate: coverage counters are not atomic, parallel tests lost increments of a function entry counter, and a derived region read as never executed; build.sh test now builds with -instrprof-atomic-counter-update-all, script and spec copy kept identical
+- three repeated full runs pass the gate without leftovers
+- rationale: plan step 9
+- version bump: none yet, step 9 bumps once when all adapters are done
+
 ### 2026-11-29 (v0.8.0, step 9 first adapters 16:57)
 
 - added the VaultSystem adapters SystemProcessRunner, SystemFileSystem, SystemClock, SystemProcessInspector, SystemSignalEvents, SystemScreenLockEvents, StreamPassphraseReader, TerminalPassphraseReader, Terminal and SystemLog, each with system tests against real macOS

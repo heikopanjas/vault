@@ -18,6 +18,10 @@ readonly STOP_TIMEOUT=35
 readonly MEASURED_TARGETS="VaultKit VaultSystem VaultAgentCore VaultCLICore"
 readonly EXEMPT_MAX_LINES=60
 readonly COVERAGE_IGNORE='(/\.build/|/Tests/|/Sources/vault/|/Sources/vault-agent/)'
+# Atomic coverage counters: Swift Testing runs tests in parallel, and a lost increment of a
+# function's entry counter makes the regions derived from it read as never executed.
+COVERAGE_FLAGS=(-Xswiftc -Xllvm -Xswiftc -instrprof-atomic-counter-update-all)
+readonly COVERAGE_FLAGS
 DOMAIN="gui/$(id -u)"
 readonly DOMAIN
 
@@ -77,8 +81,8 @@ cmd_build() {
 }
 
 cmd_test() {
-    swift build
-    VAULT_BIN_DIR="$(swift build --show-bin-path)" swift test --enable-code-coverage ${1+"$@"}
+    swift build "${COVERAGE_FLAGS[@]}"
+    VAULT_BIN_DIR="$(swift build --show-bin-path)" swift test --enable-code-coverage "${COVERAGE_FLAGS[@]}" ${1+"$@"}
     if [[ $# -eq 0 ]]; then
         coverage_gate
     else

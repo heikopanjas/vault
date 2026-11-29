@@ -64,7 +64,7 @@ public struct Detacher: Sendable {
             case .success:
                 return nil
             case .dissented(let status):
-                if status == DiskArbitrationStatus.busy {
+                if DiskArbitrationStatus.isBusy(status) == true {
                     return .busy(self.holders(of: image))
                 }
                 return .diskArbitration(status: status)

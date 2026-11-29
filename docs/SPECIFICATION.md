@@ -406,7 +406,11 @@ Undecodable plist output, and an attach plist without a whole disk, become `hdiu
 **Detacher.**
 
 ```swift
-public enum DiskArbitrationStatus { public static let busy: Int32 = Int32(bitPattern: 0xF8DA_0002) }
+public enum DiskArbitrationStatus {
+    public static let busy = Int32(bitPattern: 0xF8DA_0002)     // kDAReturnBusy
+    public static let unixBusy = Int32(0xC000 | 16)            // unix_err(EBUSY)
+    public static func isBusy(_ status: Int32) -> Bool         // either of the two
+}
 
 public struct Detacher: Sendable {
     public init(arbitrator: any DiskArbitrating, inspector: any ProcessInspecting, clock: any WallClock)
@@ -415,10 +419,10 @@ public struct Detacher: Sendable {
 ```
 
 1. If `volumeDisk` is set: `unmount(volumeDisk)`. Then `eject(wholeDisk)`.
-2. `dissented(busy)` on either step: throw `busy(holders)`, where holders are `inspector.pids(usingVolumeAt: mountPoint)` without `currentPID`, named by `inspector.name(of:)` or `?`, sorted by PID. Any other dissent: `diskArbitration(status:)`.
+2. A busy dissent on either step (`DiskArbitrationStatus.isBusy`): throw `busy(holders)`, where holders are `inspector.pids(usingVolumeAt: mountPoint)` without `currentPID`, named by `inspector.name(of:)` or `?`, sorted by PID. Any other dissent: `diskArbitration(status:)`.
 3. The two steps race `clock.sleep(until: now + timeout)` in a task group; the sleep winning throws `timedOut`. A task group waits for every child, so `SystemDiskArbitration` returns from `unmount` and `eject` as soon as the calling task is cancelled.
 
-`DiskArbitrationStatus.busy` MUST equal `kDAReturnBusy`; a VaultSystem test asserts it, since VaultKit does not import DiskArbitration.
+`DiskArbitrationStatus.busy` MUST equal `kDAReturnBusy`, and `unixBusy` MUST equal `unix_err(EBUSY)`; a VaultSystem test asserts both, since VaultKit does not import DiskArbitration. An unmount refused because a process holds a file reports `unixBusy`, not `kDAReturnBusy`, as the system tests showed.
 
 **Facade.**
 
@@ -485,7 +489,7 @@ Each adapter is a public type conforming to one port. Its default initializer us
 | Adapter | Port | System API | How system tests reach every line |
 | --- | --- | --- | --- |
 | `SystemProcessRunner` | `ProcessRunning` | `Foundation.Process`, `Pipe`, `terminationHandler` | `/bin/cat` echoes passphrase plus NUL; `/usr/bin/false` returns status 1; a missing path throws `launchFailed`; `/bin/sleep 5` with a 100 ms timeout throws `timedOut` and the process is gone |
-| `SystemDiskArbitration` | `DiskArbitrating` | `DASession` on a private serial queue; `DADiskUnmount`, `DADiskEject`; description-changed callback on `kDADiskDescriptionVolumePathKey` and disappeared callback, bridged into one `AsyncStream` | A `ThrowawayImage` yields `volumeMounted`, then `unmount` and `eject` succeed and `disappeared` arrives; a held `FileHandle` gives `dissented(busy)`; ejecting `disk999` gives another dissent; an unmount event (volume path cleared) yields nothing |
+| `SystemDiskArbitration` | `DiskArbitrating` | `DASession` on a private serial queue; `DADiskUnmount`, `DADiskEject`; description-changed callback on `kDADiskDescriptionVolumePathKey` and disappeared callback, bridged into one `AsyncStream` | A `ThrowawayImage` yields `volumeMounted`, then `unmount` and `eject` succeed and `disappeared` arrives; a held `FileHandle` gives `dissented(unixBusy)`; a BSD name DiskArbitration cannot use gives `kDAReturnBadArgument`; a caller cancelled before DiskArbitration answers gets `kDAReturnError` at once; ejecting `disk999` gives another dissent; an unmount event (volume path cleared) yields nothing |
 | `SystemProcessInspector` | `ProcessInspecting` | `proc_listpidspath` with `PROC_LISTPIDSPATH_PATH_IS_VOLUME`, `proc_name`, `getpid` | The test's own PID is listed while it holds a file on a throwaway volume; an unused path gives `[]`; `name(of: Int32.max)` is `nil` |
 | `SystemPowerEvents` | `PowerEventSource` | `IORegisterForSystemPower`, `IONotificationPortSetDispatchQueue`, `IOAllowPowerChange` | Registration runs in the test process. The C callback forwards to an internal `handle(messageType:argument:)`, which tests call directly with `kIOMessageCanSystemSleep`, `kIOMessageSystemWillSleep`, `kIOMessageSystemHasPoweredOn` and an unknown message. `allow()` is called twice (idempotent). An injected `fallbackDelay` (default 20 s) of 50 ms proves the adapter allows sleep on its own. An injected registration function that fails proves the failure path |
 | `SystemScreenLockEvents` | `EventSource` | `DistributedNotificationCenter` observer | An injected notification name (default `com.apple.screenIsLocked`) unique to the test is posted, so the real agent never sees it |
@@ -499,7 +503,7 @@ Each adapter is a public type conforming to one port. Its default initializer us
 
 The termios reader replaces `readpassphrase(3)`, which can only read the controlling terminal. A test process has no controlling terminal, so `readpassphrase` could never be covered.
 
-Adapters contain no `switch`, `if` or `guard` beyond what the API's own error reporting forces. Any branch on a result belongs in VaultKit. A VaultSystem test also asserts `DiskArbitrationStatus.busy == kDAReturnBusy`.
+Adapters contain no `switch`, `if` or `guard` beyond what the API's own error reporting forces. Any branch on a result belongs in VaultKit. A VaultSystem test also asserts that `DiskArbitrationStatus.busy` and `unixBusy` match the framework.
 
 ### 5.4 VaultAgentCore
 
@@ -950,6 +954,10 @@ readonly STOP_TIMEOUT=35
 readonly MEASURED_TARGETS="VaultKit VaultSystem VaultAgentCore VaultCLICore"
 readonly EXEMPT_MAX_LINES=60
 readonly COVERAGE_IGNORE='(/\.build/|/Tests/|/Sources/vault/|/Sources/vault-agent/)'
+# Atomic coverage counters: Swift Testing runs tests in parallel, and a lost increment of a
+# function's entry counter makes the regions derived from it read as never executed.
+COVERAGE_FLAGS=(-Xswiftc -Xllvm -Xswiftc -instrprof-atomic-counter-update-all)
+readonly COVERAGE_FLAGS
 DOMAIN="gui/$(id -u)"
 readonly DOMAIN
 
@@ -1009,8 +1017,8 @@ cmd_build() {
 }
 
 cmd_test() {
-    swift build
-    VAULT_BIN_DIR="$(swift build --show-bin-path)" swift test --enable-code-coverage ${1+"$@"}
+    swift build "${COVERAGE_FLAGS[@]}"
+    VAULT_BIN_DIR="$(swift build --show-bin-path)" swift test --enable-code-coverage "${COVERAGE_FLAGS[@]}" ${1+"$@"}
     if [[ $# -eq 0 ]]; then
         coverage_gate
     else
@@ -1232,7 +1240,7 @@ Known and accepted limits: XPC's internal buffers holding the `open` request can
 The gate is the definition of done, for the product and for every feature in it.
 
 - **Measured:** every source file of VaultKit, VaultSystem, VaultAgentCore and VaultCLICore. Nothing in these targets is excluded; there is no ignore mechanism and none may be added.
-- **Run:** `./build.sh test`, one `swift test --enable-code-coverage` run over all test targets. Integration tests run too, but their binaries are separate processes and add nothing to the numbers.
+- **Run:** `./build.sh test`, one `swift test --enable-code-coverage` run over all test targets, with atomic coverage counters (`-instrprof-atomic-counter-update-all`). Swift Testing runs tests in parallel; with plain counters a lost increment of a function's entry counter makes derived regions read as never executed, so the gate would fail on covered code. Integration tests run too, but their binaries are separate processes and add nothing to the numbers.
 - **Threshold:** 100% of regions, 100% of functions and 100% of lines, for every file and in total, as `xcrun llvm-cov report` reports them. 99.9% fails.
 - **Exempt:** only the four files of 5.6. `build.sh` fails when an exempt directory holds any other file or a file longer than 60 lines.
 - **Enforcement:** `./build.sh test` exits 1 on any miss and lists the files below 100%. A filtered run never counts.
@@ -1291,7 +1299,7 @@ The cases in 11.5–11.8 are the minimum. The gate decides completeness: whateve
 
 ### 11.6 VaultSystem system cases
 
-Every row of the adapter table in 5.3, as described there, plus `DiskArbitrationStatus.busy == kDAReturnBusy`.
+Every row of the adapter table in 5.3, as described there, plus `DiskArbitrationStatus.busy == kDAReturnBusy` and `unixBusy == unix_err(EBUSY)`.
 
 ### 11.7 VaultAgentCore cases
 
