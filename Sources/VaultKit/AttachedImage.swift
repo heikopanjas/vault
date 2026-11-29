@@ -89,16 +89,16 @@ public struct AttachedImage: Sendable, Equatable {
     /// between `attach` and `info`. The image's disk is created first, so it has the lower number.
     private static func image(at imagePath: URL, entities: [Entity]) -> AttachedImage? {
         let wholeDisks = entities.compactMap { Self.wholeDiskNumber(Self.bsdName(of: $0)) }
-        guard let number = wholeDisks.min() else {
-            return nil
+        if let number = wholeDisks.min() {
+            let volume = entities.first { $0.mountPoint != nil }
+            return AttachedImage(
+                imagePath: imagePath,
+                wholeDisk: "disk\(number)",
+                volumeDisk: volume.map { Self.bsdName(of: $0) },
+                mountPoint: volume?.mountPoint.map { URL(filePath: $0) }
+            )
         }
-        let volume = entities.first { $0.mountPoint != nil }
-        return AttachedImage(
-            imagePath: imagePath,
-            wholeDisk: "disk\(number)",
-            volumeDisk: volume.map { Self.bsdName(of: $0) },
-            mountPoint: volume?.mountPoint.map { URL(filePath: $0) }
-        )
+        return nil
     }
 
     /// The BSD name of an entity: its `dev-entry` without `/dev/`.

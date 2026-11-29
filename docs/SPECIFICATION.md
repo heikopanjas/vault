@@ -684,7 +684,7 @@ The timeout, error messages and exit codes for an unreachable agent all live in 
 XPC carries exactly one type, `AgentPacket`, in both directions. All encoding, decoding and versioning happens in VaultKit's `AgentWire`, so it is measured; the XPC adapters only move packets. The passphrase never goes into JSON: it travels as raw bytes in `secret`, so no base64 `String` of it ever exists.
 
 ```swift
-public enum VaultKitInfo { public static let version = "0.1.0" }   // the project version
+public enum VaultKitInfo { public static let version = "0.8.0" }   // the project version, kept current
 
 public enum AgentProtocol {
     public static let version = 1
@@ -761,7 +761,7 @@ public struct AgentWire: Sendable {
 | `.close` | `.closed` (also when already closed) | `busy`, `diskArbitration`, `timedOut`, `invalidConfiguration` |
 | `.status` | `.status(…)` | `invalidConfiguration` |
 
-`VaultError` maps to `AgentFailure` case by case with the same names; `io` becomes `internalError`, and `imageExists` cannot occur in the agent.
+`VaultError` maps to `AgentFailure` case by case with the same names, through `AgentFailure.init(_: VaultError)`; `io` becomes `internalError`, and `imageExists`, which cannot occur in the agent, becomes `internalError("<path> already exists")`.
 
 **Versioning.** `request(from:)` first decodes `json` as `AgentVersionProbe`. A version other than `AgentProtocol.version` gives `.failure(.versionMismatch(agent: AgentProtocol.version))` without decoding further. Only then does it decode `AgentEnvelope`. Any decoding failure gives `.failure(.internalError("malformed request"))`.
 

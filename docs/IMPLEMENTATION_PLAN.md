@@ -106,14 +106,14 @@ Before writing Swift code, load the `swift-coding-conventions` and `swift-concur
 - [x] Tests: 11.5.7, 11.5.8 (59 s gives `1 min`, 61 s gives `2 min`, 0 s gives `1 min`), 11.5.9 (a message with `"` and `\`)
 - [x] Exit check
 
-### Step 8: Wire protocol (spec 6, 11.5 case 10)
+### Step 8: Wire protocol (spec 6, 11.5 case 10) — done 2026-11-29
 
-- [ ] `Sources/VaultKit/Wire/`, one file per type: `VaultKitInfo.version = "0.1.0"` (the single project version; bump it from here on with every code change), `AgentProtocol` (version 1, `serviceName(environment:)`), `AgentPacket`, `AgentVersionProbe`, `AgentEnvelope`, `AgentRequest`, `VaultSession`, `VaultStatus`, `AgentReply`, `AgentFailure`, `JSONCoding`, `FoundationJSONCoding` (sorted keys, dates as seconds since 1970), `AgentWire` (probe the version first, then the envelope; `malformed request` on any decode failure)
-- [ ] `VaultError` to `AgentFailure` mapping (`io` becomes `internalError`); decide where it lives (VaultKit, so it is measured here)
-- [ ] `Ports/AgentTransport.swift` and `Ports/TransportError.swift` (moved here from step 4)
-- [ ] `Tests/TestSupport/FailingJSONCoding`
-- [ ] Tests: every request and reply round-trips; version 2 gives `versionMismatch(agent: 1)`; garbage JSON; each encode and decode failure path; `serviceName` when the variable is missing, empty or set
-- [ ] Exit check
+- [x] `Sources/VaultKit/Wire/`, one file per type: `VaultKitInfo.version = "0.1.0"` (the single project version; bump it from here on with every code change), `AgentProtocol` (version 1, `serviceName(environment:)`), `AgentPacket`, `AgentVersionProbe`, `AgentEnvelope`, `AgentRequest`, `VaultSession`, `VaultStatus`, `AgentReply`, `AgentFailure`, `JSONCoding`, `FoundationJSONCoding` (sorted keys, dates as seconds since 1970), `AgentWire` (probe the version first, then the envelope; `malformed request` on any decode failure)
+- [x] `VaultError` to `AgentFailure` mapping (`io` becomes `internalError`); decide where it lives (VaultKit, so it is measured here)
+- [x] `Ports/AgentTransport.swift` and `Ports/TransportError.swift` (moved here from step 4)
+- [x] `Tests/TestSupport/FailingJSONCoding`
+- [x] Tests: every request and reply round-trips; version 2 gives `versionMismatch(agent: 1)`; garbage JSON; each encode and decode failure path; `serviceName` when the variable is missing, empty or set
+- [x] Exit check
 
 ---
 

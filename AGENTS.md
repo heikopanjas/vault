@@ -1,6 +1,6 @@
 # Project Instructions for AI Coding Agents
 
-**Last updated:** 2026-11-29 16:25 CET
+**Last updated:** 2026-11-29 16:27 CET
 
 <!-- {preamble} -->
 
@@ -173,4 +173,4 @@ Project decisions and notable changes are logged in `UPDATES.md`, below its chan
 
 Automatically bump the project version after every code change and include it in the same commit. Load the `semantic-versioning` skill for the full PATCH/MINOR/MAJOR decision rules.
 
-The project version lives in one place: `VaultKitInfo.version` in `Sources/VaultKit/Wire/VaultKitInfo.swift`. It starts at `0.1.0` and becomes `1.0.0` when the acceptance criteria of spec section 13 pass. Until that file exists (plan step 8), the version is tracked in the `UPDATES.md` headings only.
+The project version lives in one place: `VaultKitInfo.version` in `Sources/VaultKit/Wire/VaultKitInfo.swift`. It starts at `0.1.0` and becomes `1.0.0` when the acceptance criteria of spec section 13 pass. Before plan step 8 the version was tracked in the `UPDATES.md` headings only; from 0.8.0 on, every bump changes `VaultKitInfo.version` and the `UPDATES.md` heading together.

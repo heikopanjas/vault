@@ -121,25 +121,25 @@ public struct VaultConfiguration: Sendable, Equatable {
         }
         let name = line[..<separator].trimmingCharacters(in: .whitespaces)
         let value = line[line.index(after: separator)...].trimmingCharacters(in: .whitespaces)
-        guard let key = Self.key(named: name, allowTestKeys: allowTestKeys) else {
-            throw ConfigurationError(line: lineNumber, message: "unknown key \"\(name)\"")
-        }
+        let key = try Self.key(named: name, lineNumber: lineNumber, allowTestKeys: allowTestKeys)
         if value.isEmpty == true {
             throw ConfigurationError(line: lineNumber, message: "\(name) has no value")
         }
         return (key, value)
     }
 
-    private static func key(named name: String, allowTestKeys: Bool) -> Key? {
-        guard let key = Key(rawValue: name) else {
-            return nil
-        }
-        if key.rawValue.hasPrefix("test_") == true {
-            if allowTestKeys == false {
-                return nil
+    /// The key with this name. `test_` keys are unknown unless test keys are allowed.
+    private static func key(named name: String, lineNumber: Int, allowTestKeys: Bool) throws(ConfigurationError) -> Key {
+        let unknown = ConfigurationError(line: lineNumber, message: "unknown key \"\(name)\"")
+        if let key = Key(rawValue: name) {
+            if key.rawValue.hasPrefix("test_") == false {
+                return key
+            }
+            if allowTestKeys == true {
+                return key
             }
         }
-        return key
+        throw unknown
     }
 
     private static func imageURL(from value: String, lineNumber: Int, home: URL) throws(ConfigurationError) -> URL {
@@ -162,13 +162,11 @@ public struct VaultConfiguration: Sendable, Equatable {
     }
 
     private static func integer(from value: String, key: Key, lineNumber: Int, range: ClosedRange<Int>) throws(ConfigurationError) -> Int {
-        let error = ConfigurationError(line: lineNumber, message: "\(key.rawValue) must be an integer from \(range.lowerBound) to \(range.upperBound)")
-        guard let number = Int(value) else {
-            throw error
+        if let number = Int(value) {
+            if range.contains(number) == true {
+                return number
+            }
         }
-        guard range.contains(number) == true else {
-            throw error
-        }
-        return number
+        throw ConfigurationError(line: lineNumber, message: "\(key.rawValue) must be an integer from \(range.lowerBound) to \(range.upperBound)")
     }
 }

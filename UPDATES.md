@@ -4,6 +4,17 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.8.0, step 8 wire protocol 16:27)
+
+- added the wire protocol in Sources/VaultKit/Wire, one file per type: VaultKitInfo, AgentProtocol, AgentPacket, AgentVersionProbe, AgentEnvelope, AgentRequest, AgentReply, AgentFailure with the VaultError mapping, JSONCoding, FoundationJSONCoding and AgentWire
+- added the AgentTransport port and TransportError, moved here from step 4
+- VaultKitInfo.version now holds the project version, 0.8.0
+- added FailingJSONCoding to TestSupport; it fails a chosen number of encodes or decodes
+- moved four guard statements that had code before them into if statements, as the coding conventions require guards to come first
+- new tests cover spec 11.5 case 10; VaultKit is complete at 100% coverage
+- rationale: plan step 8, end of phase 3
+- version bump: 0.7.0 to 0.8.0 (MINOR - new public wire protocol API)
+
 ### 2026-11-29 (v0.7.0, step 7 policy, status and notifier 16:25)
 
 - added AutoClosePolicy with waits capped at 30 s and one notification per session
