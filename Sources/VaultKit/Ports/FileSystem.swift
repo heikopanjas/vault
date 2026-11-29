@@ -11,6 +11,9 @@ public protocol FileSystem: Sendable {
     /// Creates the directory and any missing intermediate directories.
     func createDirectory(at url: URL) throws(FileSystemError) -> Void
 
+    /// Replaces the file atomically, creating missing parent directories.
+    func writeFile(_ data: Data, to url: URL) throws(FileSystemError) -> Void
+
     func setPermissions(_ mode: UInt16, at url: URL) throws(FileSystemError) -> Void
 
     func resolvingSymlinks(_ url: URL) -> URL

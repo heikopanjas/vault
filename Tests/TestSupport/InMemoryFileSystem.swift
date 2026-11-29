@@ -11,6 +11,7 @@ public final class InMemoryFileSystem: FileSystem {
         var symlinks: [String: URL] = [:]
         var readFailures: [String: FileSystemError] = [:]
         var createFailures: [String: FileSystemError] = [:]
+        var writeFailures: [String: FileSystemError] = [:]
         var permissionFailures: [String: FileSystemError] = [:]
     }
 
@@ -41,6 +42,15 @@ public final class InMemoryFileSystem: FileSystem {
 
     public func failCreatingDirectory(at url: URL, message: String) -> Void {
         self.state.withLock { $0.createFailures[Self.key(url)] = FileSystemError(message: message) }
+    }
+
+    public func failWriting(at url: URL, message: String) -> Void {
+        self.state.withLock { $0.writeFailures[Self.key(url)] = FileSystemError(message: message) }
+    }
+
+    /// The text of a file, or `nil` when there is none.
+    public func text(at url: URL) -> String? {
+        return self.state.withLock { $0.files[Self.key(url)] }.map { String(decoding: $0, as: UTF8.self) }
     }
 
     public func failSettingPermissions(at url: URL, message: String) -> Void {
@@ -87,6 +97,20 @@ public final class InMemoryFileSystem: FileSystem {
                 return failure
             }
             state.directories.insert(key)
+            return nil
+        }
+        if let failure {
+            throw failure
+        }
+    }
+
+    public func writeFile(_ data: Data, to url: URL) throws(FileSystemError) -> Void {
+        let key = Self.key(url)
+        let failure: FileSystemError? = self.state.withLock { state in
+            if let failure = state.writeFailures[key] {
+                return failure
+            }
+            state.files[key] = data
             return nil
         }
         if let failure {

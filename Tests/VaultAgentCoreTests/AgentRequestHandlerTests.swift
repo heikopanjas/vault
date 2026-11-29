@@ -17,8 +17,8 @@ import VaultKit
 
     @Test func otherProtocolVersionIsAMismatch() async throws {
         let handler = AgentRequestHandler(service: ServiceFixture().service)
-        let packet = AgentPacket(json: Data(#"{"request":{"status":{}},"version":2}"#.utf8), secret: Data())
-        #expect(try Self.reply(await handler.handle(packet)) == .failure(.versionMismatch(agent: 1)))
+        let packet = AgentPacket(json: Data(#"{"request":{"status":{}},"version":3}"#.utf8), secret: Data())
+        #expect(try Self.reply(await handler.handle(packet)) == .failure(.versionMismatch(agent: 2)))
     }
 
     @Test func eachRequestReachesTheService() async throws {
@@ -26,14 +26,14 @@ import VaultKit
         let handler = AgentRequestHandler(service: fixture.service)
         let wire = AgentWire()
         fixture.images.enqueueAttach(.success(ServiceFixture.mounted))
-        let opened = try Self.reply(await handler.handle(wire.packet(for: .open, secret: ServiceFixture.secret)))
+        let opened = try Self.reply(await handler.handle(wire.packet(for: .open(timeoutMinutes: nil), secret: ServiceFixture.secret)))
         guard case .opened(let session) = opened else {
             Issue.record("open replied \(opened)")
             return
         }
         #expect(fixture.images.calls == [.attach(image: ServiceFixture.imageURL, mountPoint: nil, passphrase: Array("test-passphrase".utf8))])
         #expect(try Self.reply(await handler.handle(wire.packet(for: .status, secret: Data()))) == .status(.open(session)))
-        #expect(try Self.reply(await handler.handle(wire.packet(for: .extend, secret: Data()))) == .opened(session))
+        #expect(try Self.reply(await handler.handle(wire.packet(for: .extend(timeoutMinutes: nil), secret: Data()))) == .opened(session))
         #expect(try Self.reply(await handler.handle(wire.packet(for: .close, secret: Data()))) == .closed)
     }
 

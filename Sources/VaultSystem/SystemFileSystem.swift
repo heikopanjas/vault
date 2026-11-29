@@ -32,6 +32,16 @@ public struct SystemFileSystem: FileSystem {
         }
     }
 
+    public func writeFile(_ data: Data, to url: URL) throws(FileSystemError) -> Void {
+        do {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: url, options: .atomic)
+        }
+        catch {
+            throw FileSystemError(message: error.localizedDescription)
+        }
+    }
+
     public func setPermissions(_ mode: UInt16, at url: URL) throws(FileSystemError) -> Void {
         if chmod(url.path(percentEncoded: false), mode_t(mode)) != 0 {
             throw FileSystemError(message: String(cString: strerror(errno)))

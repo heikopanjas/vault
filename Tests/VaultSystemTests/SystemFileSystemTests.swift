@@ -61,6 +61,30 @@ import VaultSystem
         }
     }
 
+    @Test func writesAFileAndItsParentDirectories() throws {
+        try Self.withDirectory { directory in
+            let file = directory.appending(path: "config/vault/vault.conf")
+            try SystemFileSystem().writeFile(Data("timeout = 5\n".utf8), to: file)
+            #expect(try SystemFileSystem().readFile(at: file) == Data("timeout = 5\n".utf8))
+            try SystemFileSystem().writeFile(Data("timeout = 6\n".utf8), to: file)
+            #expect(try SystemFileSystem().readFile(at: file) == Data("timeout = 6\n".utf8))
+        }
+    }
+
+    @Test func writingUnderAnUnwritableParentFails() throws {
+        try Self.withDirectory { directory in
+            let parent = directory.appending(path: "locked")
+            try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
+            try SystemFileSystem().setPermissions(0o500, at: parent)
+            defer {
+                try? SystemFileSystem().setPermissions(0o700, at: parent)
+            }
+            #expect(throws: FileSystemError.self) {
+                try SystemFileSystem().writeFile(Data(), to: parent.appending(path: "vault.conf"))
+            }
+        }
+    }
+
     @Test func setsPermissions() throws {
         try Self.withDirectory { directory in
             try SystemFileSystem().setPermissions(0o700, at: directory)

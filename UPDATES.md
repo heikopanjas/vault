@@ -4,6 +4,17 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.15.0, init image path, name and timeout; open timeout 20:06)
+
+- vault init takes the image path as an optional positional argument, a --name option for the volume name (default Vault, passed to hdiutil -volname) and a --timeout option in minutes; a relative path starts at the working directory
+- init now writes the given image path and timeout into vault.conf: it replaces the line that sets a key, appends a missing one and keeps comments and every other line; the spec rule that vault never writes the file became that only init writes it
+- vault open takes --timeout, which replaces the configured timeout for that one session; open and extend requests carry an optional timeout, so the agent protocol version is now 2, and a mismatched CLI and agent report run ./build.sh install
+- new APIs: FileSystem.writeFile, VaultConfiguration.loadText, updatedText and the public timeout range, Vault.defaultVolumeName, CLIContext.currentDirectory, AgentRequest.timeoutMinutes
+- usage errors exit 64: IMAGE without .sparsebundle or with a line break, an empty --name or one with / or :, a timeout outside 1 to 1440
+- new unit, system and integration tests, including integration case 17 for init and open --timeout against the real binaries
+- rationale: user request; the user chose that init writes vault.conf and that --timeout exists on both commands
+- version bump: 0.14.2 to 0.15.0 (MINOR - new features; the protocol change needs both binaries from the same install)
+
 ### 2026-11-29 (v0.14.2, subcommand help fix 18:57)
 
 - fixed: vault help init, vault init --help and the other subcommand help requests printed the root help; parseAsRoot returns ArgumentParser's built-in help command for them, which VaultCLI treated like the root command

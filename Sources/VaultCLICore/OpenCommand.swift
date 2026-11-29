@@ -7,6 +7,17 @@ import VaultKit
 struct OpenCommand: ParsableCommand, VaultSubcommand {
     static let configuration = CommandConfiguration(commandName: "open", abstract: "Open the vault, or extend it when it is open, and print its mount point.")
 
+    @Option(help: "Minutes until this session closes, from 1 to 1440. Without it, the timeout in vault.conf.")
+    var timeout: Int?
+
+    func validate() throws -> Void {
+        if let timeout = self.timeout {
+            if VaultConfiguration.timeoutMinutesRange.contains(timeout) == false {
+                throw ValidationError("--timeout must be an integer from 1 to 1440")
+            }
+        }
+    }
+
     func execute(in context: CLIContext) async -> Int32 {
         context.setUmask(0o077)
         let client = AgentClient(transport: context.transport, clock: context.clock)
@@ -19,11 +30,11 @@ struct OpenCommand: ParsableCommand, VaultSubcommand {
         }
         switch reply {
             case .status(.closed):
-                return await Self.open(client: client, context: context)
+                return await Self.open(client: client, timeout: self.timeout, context: context)
             case .status(.open):
-                return await Self.extend(client: client, context: context)
+                return await Self.extend(client: client, timeout: self.timeout, context: context)
             case .status(.closing):
-                return await Self.extend(client: client, context: context)
+                return await Self.extend(client: client, timeout: self.timeout, context: context)
             case .failure(let failure):
                 return CLIReport.failure(failure, context: context)
             case .opened:
@@ -33,22 +44,22 @@ struct OpenCommand: ParsableCommand, VaultSubcommand {
         }
     }
 
-    private static func extend(client: AgentClient, context: CLIContext) async -> Int32 {
+    private static func extend(client: AgentClient, timeout: Int?, context: CLIContext) async -> Int32 {
         let reply: AgentReply
         do {
-            reply = try await client.send(.extend)
+            reply = try await client.send(.extend(timeoutMinutes: timeout))
         }
         catch {
             return CLIReport.unreachable(context: context)
         }
         // The vault closed between the status and the extend: open it with a passphrase.
         if reply == .failure(.notOpen) {
-            return await Self.open(client: client, context: context)
+            return await Self.open(client: client, timeout: timeout, context: context)
         }
         return Self.finish(reply, context: context)
     }
 
-    private static func open(client: AgentClient, context: CLIContext) async -> Int32 {
+    private static func open(client: AgentClient, timeout: Int?, context: CLIContext) async -> Int32 {
         let passphrase: Passphrase
         do {
             passphrase = try context.passphraseReader.readPassphrase(prompt: "Passphrase: ")
@@ -58,7 +69,7 @@ struct OpenCommand: ParsableCommand, VaultSubcommand {
         }
         let reply: AgentReply
         do {
-            reply = try await client.send(.open, passphrase: passphrase)
+            reply = try await client.send(.open(timeoutMinutes: timeout), passphrase: passphrase)
         }
         catch {
             return CLIReport.unreachable(context: context)

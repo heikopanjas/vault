@@ -30,14 +30,14 @@ import VaultKit
     @Test func openStatusExtendAndClose() async throws {
         try await ThrowawayImage.with { image in
             let handler = try await Self.handler(for: image)
-            let opened = try await Self.send(.open, to: handler, secret: Self.secret)
+            let opened = try await Self.send(.open(timeoutMinutes: nil), to: handler, secret: Self.secret)
             guard case .opened(let session) = opened else {
                 Issue.record("open replied \(opened)")
                 return
             }
             #expect(URL(filePath: session.mountPoint).resolvingSymlinksInPath() == image.mountPoint.resolvingSymlinksInPath())
             #expect(try await Self.send(.status, to: handler) == .status(.open(session)))
-            guard case .opened = try await Self.send(.extend, to: handler) else {
+            guard case .opened = try await Self.send(.extend(timeoutMinutes: nil), to: handler) else {
                 Issue.record("extend did not reply opened")
                 return
             }
@@ -49,7 +49,7 @@ import VaultKit
     @Test func busyCloseWithAHeldFile() async throws {
         try await ThrowawayImage.with { image in
             let handler = try await Self.handler(for: image)
-            guard case .opened = try await Self.send(.open, to: handler, secret: Self.secret) else {
+            guard case .opened = try await Self.send(.open(timeoutMinutes: nil), to: handler, secret: Self.secret) else {
                 Issue.record("open failed")
                 return
             }
@@ -69,7 +69,7 @@ import VaultKit
     @Test func autoCloseAfterTheTestTimeout() async throws {
         try await ThrowawayImage.with { image in
             let handler = try await Self.handler(for: image, extraLines: "test_timeout_seconds = 1\n")
-            guard case .opened = try await Self.send(.open, to: handler, secret: Self.secret) else {
+            guard case .opened = try await Self.send(.open(timeoutMinutes: nil), to: handler, secret: Self.secret) else {
                 Issue.record("open failed")
                 return
             }
@@ -85,7 +85,7 @@ import VaultKit
     @Test func wrongPassphraseIsReported() async throws {
         try await ThrowawayImage.with { image in
             let handler = try await Self.handler(for: image)
-            #expect(try await Self.send(.open, to: handler, secret: Data("wrong".utf8)) == .failure(.wrongPassphrase))
+            #expect(try await Self.send(.open(timeoutMinutes: nil), to: handler, secret: Data("wrong".utf8)) == .failure(.wrongPassphrase))
         }
     }
 }

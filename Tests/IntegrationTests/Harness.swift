@@ -96,6 +96,10 @@ struct Harness: Sendable {
         return try await Self.execute(URL(filePath: "/bin/launchctl"), arguments, environment: [:], stdin: "", directory: self.directory)
     }
 
+    func diskutil(_ arguments: String...) async throws -> Output {
+        return try await Self.execute(URL(filePath: "/usr/sbin/diskutil"), arguments, environment: [:], stdin: "", directory: self.directory)
+    }
+
     func hdiutil(_ arguments: [String], stdin: String = "") async throws -> Output {
         return try await Self.execute(URL(filePath: "/usr/bin/hdiutil"), arguments, environment: [:], stdin: stdin, directory: self.directory)
     }

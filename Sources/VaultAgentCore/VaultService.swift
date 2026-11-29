@@ -98,11 +98,17 @@ public actor VaultService {
         catch {
             return .failure(.invalidConfiguration(error.description))
         }
+        if let minutes = request.timeoutMinutes {
+            if VaultConfiguration.timeoutMinutesRange.contains(minutes) == false {
+                return .failure(.internalError("timeout must be an integer from 1 to 1440"))
+            }
+        }
         switch request {
-            case .open:
-                return await self.open(passphrase: Passphrase(consumingZeroing: &copy), configuration: configuration)
-            case .extend:
-                return self.extend(configuration: configuration)
+            case .open(let minutes):
+                let timeout = Self.timeout(minutes: minutes, configuration: configuration)
+                return await self.open(passphrase: Passphrase(consumingZeroing: &copy), configuration: configuration, timeout: timeout)
+            case .extend(let minutes):
+                return self.extend(timeout: Self.timeout(minutes: minutes, configuration: configuration))
             case .close:
                 return await self.close()
             case .status:
@@ -110,10 +116,10 @@ public actor VaultService {
         }
     }
 
-    private func open(passphrase: consuming Passphrase, configuration: VaultConfiguration) async -> AgentReply {
+    private func open(passphrase: consuming Passphrase, configuration: VaultConfiguration, timeout: Duration) async -> AgentReply {
         if self.session != nil {
             // Already open: the passphrase is dropped, and open acts as extend.
-            return self.extend(configuration: configuration)
+            return self.extend(timeout: timeout)
         }
         let vault = self.vault(with: configuration)
         let image: AttachedImage
@@ -125,19 +131,20 @@ public actor VaultService {
             return .failure(AgentFailure(error))
         }
         if let mountPoint = image.mountPoint {
-            return .opened(self.begin(image: image, mountPoint: mountPoint, configuration: configuration, verb: "opened"))
+            return .opened(self.begin(image: image, mountPoint: mountPoint, configuration: configuration, timeout: timeout, verb: "opened"))
         }
         try? await vault.detach(image, timeout: Self.closeTimeout)
         self.log.error("open failed: the vault was attached but not mounted")
         return .failure(.internalError("the vault was attached but not mounted"))
     }
 
-    /// A fresh deadline from the current file's timeout. Also ends a busy retry: the vault is open again.
-    private func extend(configuration: VaultConfiguration) -> AgentReply {
+    /// A fresh deadline from the requested or the current file's timeout. Also ends a busy retry: the vault is
+    /// open again.
+    private func extend(timeout: Duration) -> AgentReply {
         guard var session = self.session else {
             return .failure(.notOpen)
         }
-        session.deadline = session.policy.start(now: self.clock.now(), timeout: configuration.timeout)
+        session.deadline = session.policy.start(now: self.clock.now(), timeout: timeout)
         self.session = session
         self.log.notice("extended, auto-close at \(Self.timestamp(session.deadline))")
         self.reschedule()
@@ -185,7 +192,7 @@ public actor VaultService {
             if let (image, configuration) = await self.configuredImage() {
                 if let mountPoint = image.mountPoint {
                     if image.volumeDisk == bsdName {
-                        _ = self.begin(image: image, mountPoint: mountPoint, configuration: configuration, verb: "adopted")
+                        _ = self.begin(image: image, mountPoint: mountPoint, configuration: configuration, timeout: configuration.timeout, verb: "adopted")
                     }
                 }
             }
@@ -197,7 +204,7 @@ public actor VaultService {
             return
         }
         if let mountPoint = image.mountPoint {
-            _ = self.begin(image: image, mountPoint: mountPoint, configuration: configuration, verb: "adopted")
+            _ = self.begin(image: image, mountPoint: mountPoint, configuration: configuration, timeout: configuration.timeout, verb: "adopted")
         }
         else {
             self.log.notice("\(image.imagePath.path(percentEncoded: false)) is attached but not mounted; left alone")
@@ -324,9 +331,9 @@ public actor VaultService {
     // MARK: Helpers
 
     /// Starts a session for an attached, mounted image and returns its reply.
-    private func begin(image: AttachedImage, mountPoint: URL, configuration: VaultConfiguration, verb: String) -> VaultSession {
+    private func begin(image: AttachedImage, mountPoint: URL, configuration: VaultConfiguration, timeout: Duration, verb: String) -> VaultSession {
         var policy = AutoClosePolicy()
-        let deadline = policy.start(now: self.clock.now(), timeout: configuration.timeout)
+        let deadline = policy.start(now: self.clock.now(), timeout: timeout)
         let session = Session(image: image, mountPoint: mountPoint, configuration: configuration, policy: policy, deadline: deadline)
         self.session = session
         self.log.notice("\(verb) \(mountPoint.path(percentEncoded: false)), auto-close at \(Self.timestamp(deadline))")
@@ -379,6 +386,11 @@ public actor VaultService {
             _ = await task.value
         }
         return await task.value
+    }
+
+    /// The requested session length, or the configured timeout when the request asks for none.
+    private static func timeout(minutes: Int?, configuration: VaultConfiguration) -> Duration {
+        return minutes.map { .seconds($0 * 60) } ?? configuration.timeout
     }
 
     private static func vaultSession(_ session: Session) -> VaultSession {

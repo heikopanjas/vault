@@ -56,6 +56,7 @@ final class CLIFixture: Sendable {
         let output = self.output
         return CLIContext(
             environment: [:],
+            currentDirectory: URL(filePath: "/Users/tester/work"),
             transport: self.transport,
             runner: self.runner,
             fileSystem: self.fileSystem,

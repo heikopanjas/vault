@@ -92,6 +92,36 @@ import VaultKit
         }
     }
 
+    @Test func loadTextIsEmptyWithoutAFile() throws {
+        let fileSystem = InMemoryFileSystem(homeDirectory: Self.home)
+        #expect(try VaultConfiguration.loadText(environment: [:], fileSystem: fileSystem) == "")
+    }
+
+    @Test func loadTextReturnsTheFile() throws {
+        let fileSystem = InMemoryFileSystem(homeDirectory: Self.home)
+        fileSystem.addFile(at: URL(filePath: "/Users/tester/.config/vault/vault.conf"), text: "# mine\ntimeout = 5\n")
+        #expect(try VaultConfiguration.loadText(environment: [:], fileSystem: fileSystem) == "# mine\ntimeout = 5\n")
+    }
+
+    // MARK: Updating
+
+    @Test func updatingAnEmptyTextAddsTheSettings() {
+        let text = VaultConfiguration.updatedText("", setting: [(key: "image", value: "/Users/tester/Keys.sparsebundle"), (key: "timeout", value: "20")])
+        #expect(text == "image = /Users/tester/Keys.sparsebundle\ntimeout = 20\n")
+    }
+
+    @Test func updatingReplacesSetKeysAndKeepsEverythingElse() {
+        let original = "# my vault\n\n  image =  ~/Old.sparsebundle\nmount = ~/mnt\n# timeout = 3\ntimeout = 5\n"
+        let text = VaultConfiguration.updatedText(original, setting: [(key: "timeout", value: "20"), (key: "image", value: "/Users/tester/New.sparsebundle")])
+        #expect(text == "# my vault\n\nimage = /Users/tester/New.sparsebundle\nmount = ~/mnt\n# timeout = 3\ntimeout = 20\n")
+    }
+
+    @Test func updatingAppendsMissingKeysToATextWithoutAFinalNewline() throws {
+        let text = VaultConfiguration.updatedText("mount = ~/mnt", setting: [(key: "timeout", value: "7")])
+        #expect(text == "mount = ~/mnt\ntimeout = 7\n")
+        #expect(try VaultConfiguration.parse(text, home: Self.home, allowTestKeys: false).timeout == .seconds(7 * 60))
+    }
+
     // MARK: Parsing
 
     @Test func emptyTextGivesDefaults() throws {

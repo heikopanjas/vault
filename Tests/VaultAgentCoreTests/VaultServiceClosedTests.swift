@@ -18,20 +18,20 @@ import VaultKit
     @Test func failedOpenStaysClosed() async {
         let fixture = ServiceFixture()
         fixture.images.enqueueAttach(.failure(.wrongPassphrase))
-        #expect(await fixture.service.handle(.open, secret: ServiceFixture.secret) == .failure(.wrongPassphrase))
+        #expect(await fixture.service.handle(.open(timeoutMinutes: nil), secret: ServiceFixture.secret) == .failure(.wrongPassphrase))
         #expect(await fixture.status() == .closed)
     }
 
     @Test func openWithoutAMountedVolumeDetachesAgain() async {
         let fixture = ServiceFixture()
         fixture.images.enqueueAttach(.success(ServiceFixture.unmounted))
-        #expect(await fixture.service.handle(.open, secret: ServiceFixture.secret) == .failure(.internalError("the vault was attached but not mounted")))
+        #expect(await fixture.service.handle(.open(timeoutMinutes: nil), secret: ServiceFixture.secret) == .failure(.internalError("the vault was attached but not mounted")))
         #expect(fixture.arbitrator.calls == [.eject("disk8")])
         #expect(await fixture.status() == .closed)
     }
 
     @Test func extendIsNotOpen() async {
-        #expect(await ServiceFixture().service.handle(.extend, secret: Data()) == .failure(.notOpen))
+        #expect(await ServiceFixture().service.handle(.extend(timeoutMinutes: nil), secret: Data()) == .failure(.notOpen))
     }
 
     @Test func closeIsAlreadyClosed() async {
@@ -42,7 +42,7 @@ import VaultKit
         #expect(await ServiceFixture().service.handle(.status, secret: Data()) == .status(.closed))
     }
 
-    @Test(arguments: [AgentRequest.open, .extend, .close, .status])
+    @Test(arguments: [AgentRequest.open(timeoutMinutes: nil), .extend(timeoutMinutes: nil), .close, .status])
     func invalidConfigurationAnswersEveryRequest(request: AgentRequest) async {
         let fixture = ServiceFixture(configuration: "timeout = abc")
         let reply = await fixture.service.handle(request, secret: ServiceFixture.secret)

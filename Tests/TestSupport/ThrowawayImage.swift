@@ -24,7 +24,7 @@ public final class ThrowawayImage: Sendable {
         try FileManager.default.createDirectory(at: directory.appending(path: "mnt"), withIntermediateDirectories: true)
         let image = ThrowawayImage(directory: directory)
         do {
-            try await image.images.create(at: image.imageURL, passphrase: Self.passphrase())
+            try await image.images.create(at: image.imageURL, volumeName: "Vault", passphrase: Self.passphrase())
             let result = try await body(image)
             await image.cleanUp()
             return result

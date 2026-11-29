@@ -13,7 +13,8 @@ public struct VaultConfiguration: Sendable, Equatable {
 
     private static let defaultTimeoutMinutes = 15
     private static let defaultBusyRetrySeconds = 60
-    private static let timeoutMinutesRange = 1 ... 1440
+    /// The valid values of `timeout`, and of the `--timeout` options, in minutes.
+    public static let timeoutMinutesRange = 1 ... 1440
     private static let testSecondsRange = 1 ... 3600
 
     /// The sparse bundle, absolute and with `~` expanded.
@@ -54,10 +55,15 @@ public struct VaultConfiguration: Sendable, Equatable {
 
     /// Reads and parses `vault.conf`; a missing file gives the defaults.
     public static func load(environment: [String: String], fileSystem: any FileSystem, allowTestKeys: Bool) throws(ConfigurationError) -> VaultConfiguration {
-        let home = fileSystem.homeDirectory
-        let url = Self.fileURL(environment: environment, home: home)
+        let text = try Self.loadText(environment: environment, fileSystem: fileSystem)
+        return try Self.parse(text, home: fileSystem.homeDirectory, allowTestKeys: allowTestKeys)
+    }
+
+    /// The text of `vault.conf`, or an empty text when the file does not exist.
+    public static func loadText(environment: [String: String], fileSystem: any FileSystem) throws(ConfigurationError) -> String {
+        let url = Self.fileURL(environment: environment, home: fileSystem.homeDirectory)
         if fileSystem.fileExists(at: url) == false {
-            return Self.defaults(home: home)
+            return ""
         }
         let data: Data
         do {
@@ -67,9 +73,40 @@ public struct VaultConfiguration: Sendable, Equatable {
             throw ConfigurationError(line: nil, message: "cannot read \(url.path(percentEncoded: false)): \(error.message)")
         }
         if let text = String(data: data, encoding: .utf8) {
-            return try Self.parse(text, home: home, allowTestKeys: allowTestKeys)
+            return text
         }
         throw ConfigurationError(line: nil, message: "\(url.path(percentEncoded: false)) is not valid UTF-8")
+    }
+
+    /// The text with each setting applied: a line that sets the key is replaced, a key not yet set is appended.
+    /// Comments and all other lines stay as they are. `init` writes the result back to `vault.conf`.
+    public static func updatedText(_ text: String, setting settings: [(key: String, value: String)]) -> String {
+        var pending = settings
+        var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        if lines.last == "" {
+            lines.removeLast()
+        }
+        for index in lines.indices {
+            let key = Self.settingKey(in: lines[index])
+            if let position = pending.firstIndex(where: { $0.key == key }) {
+                let setting = pending.remove(at: position)
+                lines[index] = "\(setting.key) = \(setting.value)"
+            }
+        }
+        lines += pending.map { "\($0.key) = \($0.value)" }
+        return lines.joined(separator: "\n") + "\n"
+    }
+
+    /// The key a line sets, or `nil` for a comment or a line without `=`.
+    private static func settingKey(in line: String) -> String? {
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        if trimmed.hasPrefix("#") == true {
+            return nil
+        }
+        if let separator = trimmed.firstIndex(of: "=") {
+            return trimmed[..<separator].trimmingCharacters(in: .whitespaces)
+        }
+        return nil
     }
 
     /// Parses the text of `vault.conf`. Fails on the first invalid line.

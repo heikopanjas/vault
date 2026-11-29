@@ -184,7 +184,7 @@ The file names above are binding. Every Swift file holds exactly one top-level t
 
 All settings live in one plain-text file read by both the agent and the CLI. There are no environment-variable overrides of individual settings.
 
-**Location.** `~/.config/vault/vault.conf`. The environment variable `VAULT_CONFIG`, when set and non-empty, replaces this path with an absolute path; tests use it. A missing file means all defaults; a missing directory is not an error. vault never writes this file.
+**Location.** `~/.config/vault/vault.conf`. The environment variable `VAULT_CONFIG`, when set and non-empty, replaces this path with an absolute path; tests use it. A missing file means all defaults; a missing directory is not an error. Only `vault init` writes this file, and only the keys given on its command line (section 8.2): it replaces the line that sets a key, appends a key that is not set yet, and keeps comments and every other line as they are (`VaultConfiguration.updatedText`). The file is written atomically, creating missing directories.
 
 **Format.** UTF-8 text, one setting per line as `key = value`. Whitespace around the key, the `=` and the value is trimmed. A line whose first non-blank character is `#` is a comment; blank lines are ignored. Values are taken literally, with no quoting or escapes. A value starting with `~/` has `~` replaced by the user's home directory.
 
@@ -197,7 +197,7 @@ timeout = 20
 | Key | Type | Default | Rules |
 | --- | --- | --- | --- |
 | `image` | Path | `~/Vault.sparsebundle` | Absolute after `~` expansion; MUST end in `.sparsebundle` |
-| `mount` | Path | unset: macOS chooses, normally `/Volumes/Vault` | Absolute after `~` expansion. When set, the directory is created with `mkdir -p` before attaching and passed as `-mountpoint` |
+| `mount` | Path | unset: macOS chooses, normally `/Volumes/<volume name>`, that is `/Volumes/Vault` unless `init --name` chose another name | Absolute after `~` expansion. When set, the directory is created with `mkdir -p` before attaching and passed as `-mountpoint` |
 | `timeout` | Integer, minutes | `15` | 1 to 1440 |
 | `test_timeout_seconds` | Integer, seconds | unset | Debug builds only; replaces `timeout`. 1 to 3600 |
 | `test_retry_seconds` | Integer, seconds | unset | Debug builds only; replaces the 60 s busy retry. 1 to 3600 |
@@ -218,9 +218,9 @@ timeout = 20
 
 **When it is read.**
 
-- The CLI reads it only in `init` (for `image` and `mount`).
+- The CLI reads it only in `init` (for `image` and `mount`), which may then write `image` and `timeout` back.
 - The agent reads it at startup and again at the start of every XPC request, so edits take effect without restarting the agent.
-- An open session keeps the image, mount point and timeout it was opened or adopted with until it closes; `extend` uses the timeout from the current file.
+- An open session keeps the image, mount point and timeout it was opened or adopted with until it closes; `extend` uses the timeout from the current file. An `open` or `extend` request that carries a timeout (`vault open --timeout`) uses that one instead, for this session only.
 - When the file is invalid, the agent stays running, keeps serving the active session's timers and power events, and answers every request with `invalidConfiguration`.
 
 ## 5. Targets and API
@@ -292,6 +292,7 @@ public protocol FileSystem: Sendable {
     func fileExists(at url: URL) -> Bool
     func readFile(at url: URL) throws(FileSystemError) -> Data
     func createDirectory(at url: URL) throws(FileSystemError)     // with intermediates
+    func writeFile(_ data: Data, to url: URL) throws(FileSystemError)   // atomic, creates missing parents
     func setPermissions(_ mode: UInt16, at url: URL) throws(FileSystemError)
     func resolvingSymlinks(_ url: URL) -> URL
 }
@@ -388,7 +389,7 @@ public struct AttachedImage: Sendable, Equatable {
 }
 
 public protocol DiskImages: Sendable {
-    func create(at image: URL, passphrase: borrowing Passphrase) async throws(VaultError)
+    func create(at image: URL, volumeName: String, passphrase: borrowing Passphrase) async throws(VaultError)
     func attach(_ image: URL, mountPoint: URL?, passphrase: borrowing Passphrase) async throws(VaultError) -> AttachedImage
     func attached() async throws(VaultError) -> [AttachedImage]
 }
@@ -401,7 +402,7 @@ public struct HdiutilDiskImages: DiskImages {
 
 | Operation | Arguments | Result mapping |
 | --- | --- | --- |
-| create | `create -type SPARSEBUNDLE -fs APFS -encryption AES-256 -size 1g -volname Vault -stdinpass -quiet <image>` | Exit 0: success. Otherwise `hdiutilFailed` |
+| create | `create -type SPARSEBUNDLE -fs APFS -encryption AES-256 -size 1g -volname <volume name> -stdinpass -quiet <image>` | Exit 0: success. Otherwise `hdiutilFailed` |
 | attach | `attach -plist -owners on -stdinpass [-mountpoint <mount>] <image>` | Exit 0: `decodeAttach(stdout, imagePath: <image>)`, since the attach plist names no image path. stderr containing `authentication error` (case-insensitive): `wrongPassphrase`. Otherwise `hdiutilFailed` |
 | info | `info -plist` | Exit 0: `decodeInfo(stdout)`: `images[]` → `image-path`, `system-entities[]` → `dev-entry`, optional `mount-point`. BSD name = `dev-entry` without `/dev/`. Images without a whole disk (still attaching) are left out. Otherwise `hdiutilFailed` |
 
@@ -438,7 +439,8 @@ public struct Vault: Sendable {
                 fileSystem: any FileSystem)
     public func imageExists() -> Bool
     public func attachedImage() async throws(VaultError) -> AttachedImage?   // matching resolved path
-    public func create(passphrase: borrowing Passphrase) async throws(VaultError)   // exists → imageExists
+    public static let defaultVolumeName = "Vault"
+    public func create(volumeName: String, passphrase: borrowing Passphrase) async throws(VaultError)   // exists → imageExists
     public func attach(passphrase: borrowing Passphrase) async throws(VaultError) -> AttachedImage
     public func restrictMountPoint(_ image: AttachedImage) throws(VaultError)  // mode 700
     public func detach(_ image: AttachedImage, timeout: Duration) async throws(VaultError)
@@ -567,6 +569,7 @@ VaultKit helpers the cores use: `Date.adding(_: Duration) -> Date`, `HoldingProc
 ```swift
 public struct CLIContext: Sendable {
     public var environment: [String: String]
+    public var currentDirectory: URL                     // init resolves a relative IMAGE against it
     public var transport: any AgentTransport
     public var runner: any ProcessRunning
     public var fileSystem: any FileSystem
@@ -715,10 +718,10 @@ The timeout, error messages and exit codes for an unreachable agent all live in 
 XPC carries exactly one type, `AgentPacket`, in both directions. All encoding, decoding and versioning happens in VaultKit's `AgentWire`, so it is measured; the XPC adapters only move packets. The passphrase never goes into JSON: it travels as raw bytes in `secret`, so no base64 `String` of it ever exists.
 
 ```swift
-public enum VaultKitInfo { public static let version = "0.14.2" }   // the project version, kept current
+public enum VaultKitInfo { public static let version = "0.15.0" }   // the project version, kept current
 
 public enum AgentProtocol {
-    public static let version = 1
+    public static let version = 2   // 2: open and extend carry an optional timeout
     public static let defaultServiceName = "com.panjas.vault-agent"
     /// VAULT_AGENT_SERVICE when set and non-empty, else defaultServiceName.
     public static func serviceName(environment: [String: String]) -> String
@@ -732,7 +735,12 @@ public struct AgentPacket: Codable, Sendable, Equatable {
 public struct AgentVersionProbe: Codable, Sendable { public let version: Int }
 public struct AgentEnvelope: Codable, Sendable { public let version: Int; public let request: AgentRequest }
 
-public enum AgentRequest: Codable, Sendable, Equatable { case open, extend, close, status }
+public enum AgentRequest: Codable, Sendable, Equatable {
+    case open(timeoutMinutes: Int?)     // nil: the configured timeout
+    case extend(timeoutMinutes: Int?)
+    case close, status
+    public var timeoutMinutes: Int? { get }
+}
 
 public struct VaultSession: Codable, Sendable, Equatable {
     public let imagePath: String
@@ -787,8 +795,10 @@ public struct AgentWire: Sendable {
 
 | Request | Success reply | Possible failures |
 | --- | --- | --- |
-| `.open` (passphrase in `secret`) | `.opened(session)` | `notFound`, `wrongPassphrase`, `invalidConfiguration`, `hdiutilFailed`, `timedOut`, `internalError` |
-| `.extend` | `.opened(session)` with the new deadline | `notOpen`, `invalidConfiguration` |
+| `.open(timeoutMinutes:)` (passphrase in `secret`) | `.opened(session)` | `notFound`, `wrongPassphrase`, `invalidConfiguration`, `hdiutilFailed`, `timedOut`, `internalError` |
+| `.extend(timeoutMinutes:)` | `.opened(session)` with the new deadline | `notOpen`, `invalidConfiguration` |
+
+A timeout outside 1 to 1440 minutes is answered with `internalError("timeout must be an integer from 1 to 1440")` before anything else happens; the CLI rejects such values itself as a usage error.
 | `.close` | `.closed` (also when already closed) | `busy`, `diskArbitration`, `timedOut`, `invalidConfiguration` |
 | `.status` | `.status(…)` | `invalidConfiguration` |
 
@@ -838,14 +848,14 @@ The agent is in one of three states. *Closed*: no session. *Open*: a session wit
 
 | State | Event | Action | Next state |
 | --- | --- | --- | --- |
-| Closed | `open`, attach succeeds | Attach; `policy.start(now, timeout)` | Open |
+| Closed | `open`, attach succeeds | Attach; `policy.start(now, timeout)` with the requested or the configured timeout | Open |
 | Closed | `open` fails | Reply the failure | Closed |
 | Closed | `extend` | Reply `notOpen` | Closed |
 | Closed | `close` | Reply `closed` | Closed |
 | Closed | Volume mounted, belonging to a matching image | Adopt: `policy.start`, log `adopted` | Open |
 | Closed | Timer, sleep, wake, screen lock | Nothing | Closed |
 | Open | `open` | Zero and drop the passphrase, then act as `extend` | Open |
-| Open | `extend` | `policy.start` with the current file's timeout; reply `opened` | Open |
+| Open | `extend` | `policy.start` with the requested timeout, else the current file's; reply `opened` | Open |
 | Open | `close` | Detach (15 s). Success: reply `closed`. Busy: reply `busy`, deadline unchanged | Closed or Open |
 | Open | Timer says `detach(.deadline)` | Detach (15 s) | Closed, or Closing on busy |
 | Open | Will sleep | Detach (within the 20 s window) | Closed, or Closing on busy or timeout |
@@ -900,8 +910,8 @@ With no holder list (timeout): `Could not close the vault. Retrying until it is 
 
 | Command | Steps | stdout on success |
 | --- | --- | --- |
-| `vault init` | Runs locally through VaultKit, without the agent. 1. Load the configuration (error: exit 78). 2. Image exists: exit 1. 3. Prompt ` New passphrase:  ` and ` Repeat passphrase:  `; no match: exit 1. 4. `Vault.create`. 5. `Vault.attach`, `restrictMountPoint`. 6. Run `/usr/bin/sudo /usr/bin/mdutil -i off <mount>`, adding `-n` after `sudo` when stdin is not a TTY. If it fails, print to stderr `vault: could not turn off Spotlight indexing; run: sudo mdutil -i off "<mount>"` and continue. 7. `Vault.detach` with a 15 s limit. A running agent may adopt the brief mount; that is harmless, as it sees the volume disappear again. | `created <image path>` |
-| `vault open` | 1. Send `.status`. 2. Open or Closing: send `.extend`. Closed: read the passphrase with prompt ` Passphrase:  ` and send `.open`. | The mount point, as the only line |
+| `vault init [IMAGE] [--name <name>] [--timeout <minutes>]` | Runs locally through VaultKit, without the agent. 0. Usage errors (exit 64): `IMAGE` not ending in `.sparsebundle` or containing a line break; an empty `--name` or one containing `/` or `:`; a `--timeout` outside 1 to 1440. 1. Load the configuration (error: exit 78). `IMAGE` replaces the configured image: `~/` is the home directory, a relative path starts at the working directory. 2. Image exists: exit 1. 3. Prompt ` New passphrase:  ` and ` Repeat passphrase:  `; no match: exit 1. 4. `Vault.create` with the volume name, `--name` or `Vault`. 5. `Vault.attach`, `restrictMountPoint`; if that fails, detach again and exit 1. 6. Run `/usr/bin/sudo /usr/bin/mdutil -i off <mount>`, adding `-n` after `sudo` when stdin is not a TTY. If it fails, print to stderr `vault: could not turn off Spotlight indexing; run: sudo mdutil -i off "<mount>"` and continue. 7. `Vault.detach` with a 15 s limit. A running agent may adopt the brief mount; that is harmless, as it sees the volume disappear again. 8. When `IMAGE` or `--timeout` was given, write them to `vault.conf` (section 4); if that fails: `vault: the image was created, but <path> could not be written: <message>`, exit 1. | `created <image path>`, then `wrote <vault.conf path>` when the file was written |
+| `vault open [--timeout <minutes>]` | 1. Send `.status`. 2. Open or Closing: send `.extend`. Closed: read the passphrase with prompt ` Passphrase:  ` and send `.open`. Both carry `--timeout` (1 to 1440, else exit 64), which replaces the configured timeout for this session. | The mount point, as the only line |
 | `vault close` | Send `.close`. | Nothing |
 | `vault status` | Send `.status`; print `StatusFormatter.line`. | One status line |
 
@@ -1312,7 +1322,7 @@ All tests use Swift Testing (`import Testing`, `@Test`, `@Suite`, `#expect`, `#r
 
 The cases in 11.5–11.8 are the minimum. The gate decides completeness: whatever further tests 100% needs are required too.
 
-1. Configuration: missing file gives defaults; every key parses; comments, blank lines and whitespace are handled; `~/` expands; errors carry the right line number for unknown key, duplicate key, missing `=`, empty value, relative path, `image` without `.sparsebundle`, `timeout` values `0`, `-5`, `abc`, `1.5`, `1441`. With `allowTestKeys: false` the `test_` keys are unknown; with `true` they override. An unreadable file and a non-UTF-8 file give file-level errors.
+1. Configuration: missing file gives defaults; every key parses; comments, blank lines and whitespace are handled; `~/` expands; errors carry the right line number for unknown key, duplicate key, missing `=`, empty value, relative path, `image` without `.sparsebundle`, `timeout` values `0`, `-5`, `abc`, `1.5`, `1441`. With `allowTestKeys: false` the `test_` keys are unknown; with `true` they override. An unreadable file and a non-UTF-8 file give file-level errors. `loadText` gives an empty text without a file; `updatedText` adds settings to an empty text, replaces set keys while keeping comments (also a commented-out key), blank lines and other keys, and appends to a text without a final newline.
 2. `ConfigurationError.description` renders `vault.conf line <n>: <message>` and `vault.conf: <message>`.
 3. `AttachedImage`: `decodeInfo` and `decodeAttach` on fixtures captured once from real `hdiutil` output (user names removed) give the right whole disk, volume disk and mount point; an attached-but-unmounted entry has `nil`s; an image without a whole disk is left out of `decodeInfo`; malformed plists and an attach plist without a whole disk give `hdiutilFailed`.
 4. `HdiutilDiskImages` with `FakeProcessRunner`: the exact argument lists of 5.2, with and without `-mountpoint`; every result-mapping row; `launchFailed` → `io`; `timedOut` → `timedOut`; create and attach hand the passphrase to the runner, info uses the method without one.
@@ -1339,7 +1349,7 @@ Every row of the adapter table in 5.3, as described there, plus `DiskArbitration
 ### 11.8 VaultCLICore cases
 
 1. Parsing: no arguments prints help to stdout and returns 0; `--help` and `--version` return 0; `vault help`, `vault help <subcommand>` and `vault <subcommand> --help` print the right help to stdout and return 0; an unknown subcommand and an extra argument print to stderr and return 64.
-2. Each command with fakes: every row of 8.2, 8.3 and 8.4. Includes the prompts, mismatching passphrases, `empty`, `tooLong` and `unavailable` input, the `sudo` failure warning, the interactive and non-interactive reader choice, and `setUmask(0o077)` before anything else.
+2. Each command with fakes: every row of 8.2, 8.3 and 8.4. Includes the prompts, mismatching passphrases, `empty`, `tooLong` and `unavailable` input, the `sudo` failure warning, the interactive and non-interactive reader choice, and `setUmask(0o077)` before anything else. For `init`: an absolute, `~/`, relative and `..` image path, `--name` as `-volname`, `--timeout` written into an existing `vault.conf`, no write without `IMAGE` or `--timeout`, a failed write, and every usage error. For `open`: `--timeout` sent with `open`, with `extend` and with the fallback `open`, and invalid values as usage errors.
 3. `AgentClient`: success, `TransportError`, timeout through the `ManualClock`, a reply with empty `json` (`malformed reply`); the secret copy zeroed.
 4. `CLIContext.live`, built with a fake transport: the stdout and stderr closures write; `setUmask` takes effect and the test restores the umask; the readers are the VaultSystem types.
 5. End to end (system tier): `VaultCLI.run` over `LoopbackTransport` into a real `AgentRequestHandler`, `VaultService` and adapters with a `ThrowawayImage`. Covers `init` with non-interactive stdin, `open` printing exactly the mount point, `status`, `close`.
@@ -1362,6 +1372,7 @@ Every row of the adapter table in 5.3, as described there, plus `DiskArbitration
 14. `open` with a wrong passphrase exits 1, stderr is `vault: wrong passphrase`, nothing is attached.
 15. A config line `timeout = abc`: `status` exits 78 and stderr names `timeout`.
 16. `VAULT_AGENT_SERVICE` set to an unregistered name: `status` exits 69. `vault frobnicate` exits 64. `vault` without arguments exits 0.
+17. With a `vault.conf` holding only a comment and `mount`, `vault init <image> --name Keys --timeout 7` exits 0 and leaves the comment and `mount` in place, followed by `image = <image>` and `timeout = 7`; after `open`, `status` shows `auto-close in 7 min` and `diskutil info` names the volume `Keys`; `open --timeout 3` makes `status` show `auto-close in 3 min`.
 
 ### 11.10 Manual checks by the user
 

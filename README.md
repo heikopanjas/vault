@@ -38,7 +38,15 @@ Create the vault once:
 vault init
 ```
 
-`init` asks for a new passphrase twice and creates `~/Vault.sparsebundle`, a 1 GB sparse bundle encrypted with AES-256. It then turns off Spotlight indexing on the new volume with `sudo mdutil`, so it may ask for your macOS password. If that step fails, `init` prints the command to run yourself and carries on. `init` refuses to overwrite an existing image.
+`init` asks for a new passphrase twice and creates `~/Vault.sparsebundle`, a 1 GB sparse bundle encrypted with AES-256, with a volume named `Vault`. It then turns off Spotlight indexing on the new volume with `sudo mdutil`, so it may ask for your macOS password. If that step fails, `init` prints the command to run yourself and carries on. `init` refuses to overwrite an existing image.
+
+`init` can also choose where the image goes, what the volume is called and how long sessions last:
+
+```sh
+vault init ~/Keys/Work.sparsebundle --name Work --timeout 30
+```
+
+The image path may be relative to the current directory and must end in `.sparsebundle`. `--name` sets the volume name that Finder shows; without a `mount` setting, macOS mounts the vault at `/Volumes/<name>`. `init` writes the image path and the timeout into `vault.conf`, so `vault open` and the agent use them from then on. It changes only those two lines and keeps the rest of the file.
 
 Open the vault and change into it:
 
@@ -47,6 +55,12 @@ cd "$(vault open)"
 ```
 
 `open` prints the mount point and nothing else, which is what makes the `cd` work. When the vault is closed, it asks for the passphrase. When the vault is already open, it skips the prompt and restarts the timeout instead, so running `vault open` again buys you another 15 minutes.
+
+`--timeout` sets the length of this one session in minutes, without changing `vault.conf`:
+
+```sh
+vault open --timeout 5
+```
 
 Close it before the timeout:
 
@@ -94,7 +108,7 @@ When stdin is not a terminal, `vault` reads the passphrase as one line from stdi
 
 ## Configuration
 
-Settings live in `~/.config/vault/vault.conf`. The file is optional; without it every setting has its default. The `VAULT_CONFIG` environment variable points vault at another file. vault never writes this file.
+Settings live in `~/.config/vault/vault.conf`. The file is optional; without it every setting has its default. The `VAULT_CONFIG` environment variable points vault at another file. Only `vault init` writes it, and only the `image` and `timeout` lines you gave it on the command line.
 
 ```
 # ~/.config/vault/vault.conf
@@ -106,8 +120,8 @@ timeout = 20
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `image` | `~/Vault.sparsebundle` | The vault image. An absolute path or one starting with `~/`, ending in `.sparsebundle` |
-| `mount` | not set | Where to mount the vault. Without it macOS picks the place, normally `/Volumes/Vault`. vault creates the directory if needed |
-| `timeout` | `15` | Minutes until the vault closes on its own, from 1 to 1440 |
+| `mount` | not set | Where to mount the vault. Without it macOS picks the place, normally `/Volumes/` followed by the volume name. vault creates the directory if needed |
+| `timeout` | `15` | Minutes until the vault closes on its own, from 1 to 1440. `vault open --timeout` overrides it for one session |
 | `test_timeout_seconds` | not set | Debug builds only: replaces `timeout` with a number of seconds, for the tests |
 | `test_retry_seconds` | not set | Debug builds only: replaces the 60 s wait between busy retries, for the tests |
 

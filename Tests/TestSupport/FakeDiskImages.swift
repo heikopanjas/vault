@@ -6,7 +6,7 @@ import os
 public final class FakeDiskImages: DiskImages {
     /// One recorded call.
     public enum Call: Sendable, Equatable {
-        case create(image: URL, passphrase: [UInt8])
+        case create(image: URL, volumeName: String, passphrase: [UInt8])
         case attach(image: URL, mountPoint: URL?, passphrase: [UInt8])
         case attached
     }
@@ -45,10 +45,10 @@ public final class FakeDiskImages: DiskImages {
         self.state.withLock { $0.currentlyAttached = images }
     }
 
-    public func create(at image: URL, passphrase: borrowing Passphrase) async throws(VaultError) -> Void {
+    public func create(at image: URL, volumeName: String, passphrase: borrowing Passphrase) async throws(VaultError) -> Void {
         let bytes = passphrase.withBytes { Array($0) }
         let result: Result<Void, VaultError> = self.state.withLock { state in
-            state.calls.append(.create(image: image, passphrase: bytes))
+            state.calls.append(.create(image: image, volumeName: volumeName, passphrase: bytes))
             if state.createResults.isEmpty == true {
                 return .success(())
             }

@@ -22,7 +22,7 @@ import VaultKit
         let fileSystem = fixture.fileSystem
         fixture.runner.onRun { call in
             if call.arguments.first == "create" {
-                fileSystem.addFile(at: CLIFixture.imageURL, text: "")
+                _ = call.arguments.last.map { fileSystem.addFile(at: URL(filePath: $0), text: "") }
             }
         }
         return fixture
@@ -47,6 +47,68 @@ import VaultKit
         #expect(fixture.fileSystem.permissions(at: URL(filePath: Self.mountPoint)) == 0o700)
         #expect(fixture.arbitrator.calls == [.unmount("disk9s1"), .eject("disk8")])
         #expect(fixture.umasks == [0o077])
+        #expect(fixture.runner.calls.first?.arguments.contains("Vault") == true)
+        #expect(fixture.fileSystem.text(at: CLIFixture.configurationURL) == nil)
+    }
+
+    // MARK: Image path, name and timeout
+
+    @Test(arguments: [
+        ("/Volumes/Data/Keys.sparsebundle", "/Volumes/Data/Keys.sparsebundle"),
+        ("~/Keys.sparsebundle", "/Users/tester/Keys.sparsebundle"),
+        ("keys.sparsebundle", "/Users/tester/work/keys.sparsebundle"),
+        ("../other/keys.sparsebundle", "/Users/tester/other/keys.sparsebundle")
+    ])
+    func imagePathIsCreatedAndWrittenToTheConfiguration(argument: String, path: String) async throws {
+        let fixture = try Self.fixture()
+        try Self.scriptSuccess(fixture)
+        #expect(await VaultCLICoreRunner.run(["init", argument], fixture) == 0)
+        #expect(fixture.runner.calls.first?.arguments.last == path)
+        #expect(fixture.stdout == "created \(path)\nwrote /Users/tester/.config/vault/vault.conf\n")
+        #expect(fixture.fileSystem.text(at: CLIFixture.configurationURL) == "image = \(path)\n")
+    }
+
+    @Test func nameBecomesTheVolumeName() async throws {
+        let fixture = try Self.fixture()
+        try Self.scriptSuccess(fixture)
+        #expect(await VaultCLICoreRunner.run(["init", "--name", "Keys"], fixture) == 0)
+        let arguments = try #require(fixture.runner.calls.first?.arguments)
+        let index = try #require(arguments.firstIndex(of: "-volname"))
+        #expect(arguments[index + 1] == "Keys")
+        #expect(fixture.fileSystem.text(at: CLIFixture.configurationURL) == nil)
+    }
+
+    @Test func timeoutIsWrittenIntoTheExistingConfiguration() async throws {
+        let fixture = try Self.fixture()
+        fixture.fileSystem.addFile(at: CLIFixture.configurationURL, text: "# my vault\nmount = ~/mnt\ntimeout = 5\n")
+        try Self.scriptSuccess(fixture)
+        #expect(await VaultCLICoreRunner.run(["init", "/Users/tester/Keys.sparsebundle", "--timeout", "20"], fixture) == 0)
+        #expect(fixture.fileSystem.text(at: CLIFixture.configurationURL) == "# my vault\nmount = ~/mnt\ntimeout = 20\nimage = /Users/tester/Keys.sparsebundle\n")
+    }
+
+    @Test func unwritableConfigurationIsReported() async throws {
+        let fixture = try Self.fixture()
+        fixture.fileSystem.failWriting(at: CLIFixture.configurationURL, message: "Permission denied")
+        try Self.scriptSuccess(fixture)
+        #expect(await VaultCLICoreRunner.run(["init", "--timeout", "20"], fixture) == 1)
+        #expect(fixture.stdout == "created /Users/tester/Vault.sparsebundle\n")
+        #expect(fixture.stderr == "vault: the image was created, but /Users/tester/.config/vault/vault.conf could not be written: Permission denied\n")
+    }
+
+    @Test(arguments: [
+        (["init", "/Users/tester/Keys.dmg"], "IMAGE must end in .sparsebundle"),
+        (["init", "/Users/tester/a\nb.sparsebundle"], "IMAGE must not contain a line break"),
+        (["init", "--name", ""], "--name must not be empty"),
+        (["init", "--name", "a/b"], "--name must not contain / or :"),
+        (["init", "--name", "a:b"], "--name must not contain / or :"),
+        (["init", "--timeout", "0"], "--timeout must be an integer from 1 to 1440"),
+        (["init", "--timeout", "1441"], "--timeout must be an integer from 1 to 1440")
+    ])
+    func invalidArgumentsAreUsageErrors(arguments: [String], message: String) async throws {
+        let fixture = try Self.fixture()
+        #expect(await VaultCLICoreRunner.run(arguments, fixture) == 64)
+        #expect(fixture.stderr.contains(message) == true)
+        #expect(fixture.runner.calls.isEmpty == true)
     }
 
     @Test func interactiveSudoMayPrompt() async throws {

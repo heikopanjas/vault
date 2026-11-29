@@ -16,7 +16,7 @@ import VaultKit
         let transport = FakeAgentTransport([.reply(.closed)])
         var bytes = Array("test-passphrase".utf8)
         let passphrase = Passphrase(consumingZeroing: &bytes)
-        _ = try await AgentClient(transport: transport, clock: ManualClock()).send(.open, passphrase: passphrase)
+        _ = try await AgentClient(transport: transport, clock: ManualClock()).send(.open(timeoutMinutes: nil), passphrase: passphrase)
         #expect(transport.packets.first?.secret == Data("test-passphrase".utf8))
     }
 

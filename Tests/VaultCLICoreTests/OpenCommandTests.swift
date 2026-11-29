@@ -12,7 +12,7 @@ import VaultKit
         #expect(await fixture.run("open") == 0)
         #expect(fixture.stdout == "/Volumes/Vault\n")
         #expect(fixture.prompts == ["Passphrase: "])
-        #expect(fixture.transport.requests == [.status, .open])
+        #expect(fixture.transport.requests == [.status, .open(timeoutMinutes: nil)])
         #expect(fixture.transport.packets.last?.secret == Data("test-passphrase".utf8))
         #expect(fixture.umasks == [0o077])
     }
@@ -25,7 +25,7 @@ import VaultKit
         #expect(await fixture.run("open") == 0)
         #expect(fixture.stdout == "/Volumes/Vault\n")
         #expect(fixture.prompts.isEmpty == true)
-        #expect(fixture.transport.requests == [.status, .extend])
+        #expect(fixture.transport.requests == [.status, .extend(timeoutMinutes: nil)])
     }
 
     @Test func vaultClosedBeforeTheExtendIsOpenedWithAPassphrase() async {
@@ -34,7 +34,31 @@ import VaultKit
         fixture.transport.enqueue(.reply(.failure(.notOpen)))
         fixture.transport.enqueue(.reply(.opened(CLIFixture.session)))
         #expect(await fixture.run("open") == 0)
-        #expect(fixture.transport.requests == [.status, .extend, .open])
+        #expect(fixture.transport.requests == [.status, .extend(timeoutMinutes: nil), .open(timeoutMinutes: nil)])
+    }
+
+    @Test func timeoutIsSentWithOpen() async {
+        let fixture = CLIFixture(passphrases: ["test-passphrase"])
+        fixture.transport.enqueue(.reply(.status(.closed)))
+        fixture.transport.enqueue(.reply(.opened(CLIFixture.session)))
+        #expect(await VaultCLICoreRunner.run(["open", "--timeout", "5"], fixture) == 0)
+        #expect(fixture.transport.requests == [.status, .open(timeoutMinutes: 5)])
+    }
+
+    @Test func timeoutIsSentWithExtendAndTheFallbackOpen() async {
+        let fixture = CLIFixture(passphrases: ["test-passphrase"])
+        fixture.transport.enqueue(.reply(.status(.open(CLIFixture.session))))
+        fixture.transport.enqueue(.reply(.failure(.notOpen)))
+        fixture.transport.enqueue(.reply(.opened(CLIFixture.session)))
+        #expect(await VaultCLICoreRunner.run(["open", "--timeout", "30"], fixture) == 0)
+        #expect(fixture.transport.requests == [.status, .extend(timeoutMinutes: 30), .open(timeoutMinutes: 30)])
+    }
+
+    @Test(arguments: ["0", "1441", "abc"])
+    func invalidTimeoutIsAUsageError(value: String) async {
+        let fixture = CLIFixture()
+        #expect(await VaultCLICoreRunner.run(["open", "--timeout", value], fixture) == 64)
+        #expect(fixture.transport.packets.isEmpty == true)
     }
 
     @Test func wrongPassphrase() async {

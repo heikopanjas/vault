@@ -21,11 +21,11 @@ import VaultKit
         .failure(.hdiutilFailed("hdiutil: attach failed")),
         .failure(.diskArbitration(-119_930_878)),
         .failure(.timedOut),
-        .failure(.versionMismatch(agent: 1)),
+        .failure(.versionMismatch(agent: 2)),
         .failure(.internalError("malformed request"))
     ]
 
-    @Test(arguments: [AgentRequest.open, .extend, .close, .status])
+    @Test(arguments: [AgentRequest.open(timeoutMinutes: nil), .open(timeoutMinutes: 5), .extend(timeoutMinutes: nil), .extend(timeoutMinutes: 20), .close, .status])
     func requestsRoundTrip(request: AgentRequest) throws {
         let wire = AgentWire()
         let packet = try wire.packet(for: request, secret: Data("pw".utf8))
@@ -42,16 +42,16 @@ import VaultKit
     }
 
     @Test func theSecretNeverEntersTheJSON() throws {
-        let packet = try AgentWire().packet(for: .open, secret: Data("test-passphrase".utf8))
+        let packet = try AgentWire().packet(for: .open(timeoutMinutes: nil), secret: Data("test-passphrase".utf8))
         #expect(String(decoding: packet.json, as: UTF8.self).contains("test-passphrase") == false)
     }
 
     @Test func otherVersionIsAVersionMismatch() {
-        let packet = AgentPacket(json: Data(#"{"request":{"status":{}},"version":2}"#.utf8), secret: Data())
-        #expect(AgentWire().request(from: packet) == .failure(.versionMismatch(agent: 1)))
+        let packet = AgentPacket(json: Data(#"{"request":{"status":{}},"version":3}"#.utf8), secret: Data())
+        #expect(AgentWire().request(from: packet) == .failure(.versionMismatch(agent: 2)))
     }
 
-    @Test(arguments: ["garbage", "", #"{"version":1}"#, #"{"version":1,"request":{"frobnicate":{}}}"#])
+    @Test(arguments: ["garbage", "", #"{"version":2}"#, #"{"version":2,"request":{"frobnicate":{}}}"#])
     func undecodableRequestsAreMalformed(json: String) {
         let packet = AgentPacket(json: Data(json.utf8), secret: Data())
         #expect(AgentWire().request(from: packet) == .failure(.internalError("malformed request")))
@@ -98,6 +98,17 @@ import VaultKit
 
     @Test func serviceNameHonorsVaultAgentService() {
         #expect(AgentProtocol.serviceName(environment: ["VAULT_AGENT_SERVICE": "com.panjas.vault-agent.test.1"]) == "com.panjas.vault-agent.test.1")
+    }
+
+    @Test(arguments: [
+        (AgentRequest.open(timeoutMinutes: 5), Int?.some(5)),
+        (.open(timeoutMinutes: nil), nil),
+        (.extend(timeoutMinutes: 20), 20),
+        (.close, nil),
+        (.status, nil)
+    ])
+    func requestsNameTheirTimeout(request: AgentRequest, minutes: Int?) {
+        #expect(request.timeoutMinutes == minutes)
     }
 
     @Test func versionIsSemantic() {

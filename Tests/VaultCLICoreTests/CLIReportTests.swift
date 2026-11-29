@@ -12,7 +12,7 @@ import VaultKit
         (.hdiutilFailed("hdiutil: attach failed"), "vault: hdiutil: hdiutil: attach failed\n", 1),
         (.diskArbitration(-119_930_878), "vault: disk arbitration error 0xf8da0002\n", 1),
         (.timedOut, "vault: the operation timed out\n", 1),
-        (.versionMismatch(agent: 2), "vault: vault-agent speaks protocol 2, this vault speaks 1; run ./build.sh install\n", 69),
+        (.versionMismatch(agent: 1), "vault: vault-agent speaks protocol 1, this vault speaks 2; run ./build.sh install\n", 69),
         (.internalError("malformed request"), "vault: internal error: malformed request\n", 1)
     ])
     func failureMessages(failure: AgentFailure, message: String, status: Int32) async {

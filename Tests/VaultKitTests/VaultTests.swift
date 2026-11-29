@@ -76,15 +76,22 @@ import VaultKit
     @Test func createOnAnExistingImageFails() async {
         let fixture = Fixture(imageExists: true)
         await #expect(throws: VaultError.imageExists(path: "/Users/tester/Vault.sparsebundle")) {
-            try await fixture.vault.create(passphrase: Self.passphrase())
+            try await fixture.vault.create(volumeName: "Vault", passphrase: Self.passphrase())
         }
         #expect(fixture.images.calls.isEmpty == true)
     }
 
+    @Test func createPassesTheVolumeName() async throws {
+        let fixture = Fixture(imageExists: false)
+        try await fixture.vault.create(volumeName: "Keys", passphrase: Self.passphrase())
+        #expect(fixture.images.calls == [.create(image: Self.imageURL, volumeName: "Keys", passphrase: Array("test-passphrase".utf8))])
+        #expect(Vault.defaultVolumeName == "Vault")
+    }
+
     @Test func createHandsThePassphraseToTheImages() async throws {
         let fixture = Fixture(imageExists: false)
-        try await fixture.vault.create(passphrase: Self.passphrase())
-        #expect(fixture.images.calls == [.create(image: Self.imageURL, passphrase: Array("test-passphrase".utf8))])
+        try await fixture.vault.create(volumeName: "Vault", passphrase: Self.passphrase())
+        #expect(fixture.images.calls == [.create(image: Self.imageURL, volumeName: "Vault", passphrase: Array("test-passphrase".utf8))])
     }
 
     // MARK: Attach

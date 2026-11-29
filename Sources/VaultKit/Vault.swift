@@ -2,6 +2,9 @@ import Foundation
 
 /// The vault operations on the configured image, over the disk image, detach and file system ports (spec 5.2).
 public struct Vault: Sendable {
+    /// The volume name `init` uses without `--name`.
+    public static let defaultVolumeName = "Vault"
+
     private let configuration: VaultConfiguration
     private let images: any DiskImages
     private let detacher: Detacher
@@ -24,12 +27,12 @@ public struct Vault: Sendable {
         return try await self.images.attached().first { self.resolvedPath(of: $0.imagePath) == target }
     }
 
-    /// Creates the configured image. Throws `imageExists` when it is already there.
-    public func create(passphrase: borrowing Passphrase) async throws(VaultError) -> Void {
+    /// Creates the configured image with a volume of the given name. Throws `imageExists` when it is already there.
+    public func create(volumeName: String, passphrase: borrowing Passphrase) async throws(VaultError) -> Void {
         if self.imageExists() == true {
             throw VaultError.imageExists(path: self.imagePath)
         }
-        try await self.images.create(at: self.configuration.imageURL, passphrase: passphrase)
+        try await self.images.create(at: self.configuration.imageURL, volumeName: volumeName, passphrase: passphrase)
     }
 
     /// Attaches the configured image, creating the configured mount point first. Throws `notFound` without an image.

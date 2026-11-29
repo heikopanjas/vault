@@ -12,9 +12,9 @@ public struct HdiutilDiskImages: DiskImages {
         self.hdiutil = hdiutil
     }
 
-    public func create(at image: URL, passphrase: borrowing Passphrase) async throws(VaultError) -> Void {
+    public func create(at image: URL, volumeName: String, passphrase: borrowing Passphrase) async throws(VaultError) -> Void {
         let arguments = [
-            "create", "-type", "SPARSEBUNDLE", "-fs", "APFS", "-encryption", "AES-256", "-size", "1g", "-volname", "Vault", "-stdinpass", "-quiet",
+            "create", "-type", "SPARSEBUNDLE", "-fs", "APFS", "-encryption", "AES-256", "-size", "1g", "-volname", volumeName, "-stdinpass", "-quiet",
             image.path(percentEncoded: false)
         ]
         let result = try await self.run(arguments, passphrase: passphrase)

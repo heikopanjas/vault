@@ -48,7 +48,7 @@ import VaultKit
         #expect(await fixture.status() == .closed)
     }
 
-    @Test(arguments: [AgentRequest.open, .extend])
+    @Test(arguments: [AgentRequest.open(timeoutMinutes: nil), .extend(timeoutMinutes: nil)])
     func openOrExtendStartsAFreshSession(request: AgentRequest) async throws {
         let fixture = ServiceFixture()
         try await fixture.openAndFailBusy()

@@ -6,6 +6,8 @@ import VaultSystem
 /// Everything the commands touch: the ports, the passphrase readers and the output (spec 5.5).
 public struct CLIContext: Sendable {
     public var environment: [String: String]
+    /// The working directory, against which `init` resolves a relative image path.
+    public var currentDirectory: URL
     public var transport: any AgentTransport
     public var runner: any ProcessRunning
     public var fileSystem: any FileSystem
@@ -25,6 +27,7 @@ public struct CLIContext: Sendable {
 
     public init(
         environment: [String: String],
+        currentDirectory: URL,
         transport: any AgentTransport,
         runner: any ProcessRunning,
         fileSystem: any FileSystem,
@@ -40,6 +43,7 @@ public struct CLIContext: Sendable {
         allowTestKeys: Bool
     ) {
         self.environment = environment
+        self.currentDirectory = currentDirectory
         self.transport = transport
         self.runner = runner
         self.fileSystem = fileSystem
@@ -59,6 +63,7 @@ public struct CLIContext: Sendable {
     public static func live(transport: any AgentTransport, allowTestKeys: Bool) -> CLIContext {
         return CLIContext(
             environment: ProcessInfo.processInfo.environment,
+            currentDirectory: URL(filePath: FileManager.default.currentDirectoryPath),
             transport: transport,
             runner: SystemProcessRunner(),
             fileSystem: SystemFileSystem(),

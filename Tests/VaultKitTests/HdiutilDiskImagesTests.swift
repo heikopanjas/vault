@@ -17,7 +17,7 @@ import VaultKit
     @Test func createRunsHdiutilWithTheExactArguments() async throws {
         let runner = FakeProcessRunner()
         runner.enqueue(status: 0)
-        try await HdiutilDiskImages(runner: runner).create(at: Self.image, passphrase: Self.passphrase())
+        try await HdiutilDiskImages(runner: runner).create(at: Self.image, volumeName: "Vault", passphrase: Self.passphrase())
         let expected = FakeProcessRunner.Call(
             executable: Self.hdiutil,
             arguments: [
@@ -30,11 +30,20 @@ import VaultKit
         #expect(runner.calls == [expected])
     }
 
+    @Test func createUsesTheVolumeName() async throws {
+        let runner = FakeProcessRunner()
+        runner.enqueue(status: 0)
+        try await HdiutilDiskImages(runner: runner).create(at: Self.image, volumeName: "Keys", passphrase: Self.passphrase())
+        let arguments = try #require(runner.calls.first?.arguments)
+        let index = try #require(arguments.firstIndex(of: "-volname"))
+        #expect(arguments[index + 1] == "Keys")
+    }
+
     @Test func createFailureCarriesTheFirstNonEmptyStderrLine() async {
         let runner = FakeProcessRunner()
         runner.enqueue(status: 1, stderr: "\n  \nhdiutil: create failed - File exists\nmore\n")
         await #expect(throws: VaultError.hdiutilFailed(status: 1, message: "hdiutil: create failed - File exists")) {
-            try await HdiutilDiskImages(runner: runner).create(at: Self.image, passphrase: Self.passphrase())
+            try await HdiutilDiskImages(runner: runner).create(at: Self.image, volumeName: "Vault", passphrase: Self.passphrase())
         }
     }
 
@@ -42,7 +51,7 @@ import VaultKit
         let runner = FakeProcessRunner()
         runner.enqueue(status: 2)
         await #expect(throws: VaultError.hdiutilFailed(status: 2, message: "exited with status 2")) {
-            try await HdiutilDiskImages(runner: runner).create(at: Self.image, passphrase: Self.passphrase())
+            try await HdiutilDiskImages(runner: runner).create(at: Self.image, volumeName: "Vault", passphrase: Self.passphrase())
         }
     }
 
@@ -117,7 +126,7 @@ import VaultKit
         runner.enqueue(.failure(.launchFailed("no such executable")))
         let images = HdiutilDiskImages(runner: runner)
         await #expect(throws: VaultError.io("no such executable")) {
-            try await images.create(at: Self.image, passphrase: Self.passphrase())
+            try await images.create(at: Self.image, volumeName: "Vault", passphrase: Self.passphrase())
         }
         await #expect(throws: VaultError.io("no such executable")) {
             try await images.attached()

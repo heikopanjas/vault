@@ -49,7 +49,7 @@ final class ServiceFixture: Sendable {
     @discardableResult
     func open() async throws -> VaultSession {
         self.images.enqueueAttach(.success(Self.mounted))
-        let reply = await self.service.handle(.open, secret: Self.secret)
+        let reply = await self.service.handle(.open(timeoutMinutes: nil), secret: Self.secret)
         guard case .opened(let session) = reply else {
             Issue.record("open replied \(reply)")
             throw EventTimeout()
